@@ -3,6 +3,7 @@ package com.jewan.zipkr.util
 import com.jewan.zipkr.data.Coordinate
 
 private const val DEFAULT_ZOOM_LEVEL = 3
+internal const val MAP_ERROR_TITLE = "zipkr-map-error"
 
 /**
  * WebView에 주입할 카카오맵 web SDK HTML 문자열을 만든다.
@@ -27,7 +28,11 @@ fun buildKakaoMapHtml(
         html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; }
         #map { width: 100vw; height: 100vh; }
       </style>
-      <script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=$jsKey&autoload=false"></script>
+      <script>
+        function mapFailed() { document.title = '$MAP_ERROR_TITLE'; }
+        var mapTimer = setTimeout(mapFailed, 15000);
+      </script>
+      <script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=$jsKey&autoload=false" onerror="mapFailed()"></script>
     </head>
     <body>
       <div id="map"></div>
@@ -40,6 +45,7 @@ fun buildKakaoMapHtml(
           });
           new kakao.maps.Marker({ position: center, map: map });
           map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+          clearTimeout(mapTimer);
         });
       </script>
     </body>

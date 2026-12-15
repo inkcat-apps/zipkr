@@ -26,7 +26,7 @@ import com.jewan.zipkr.ui.theme.ZipkrTheme
 @Composable
 fun ErrorView(
     message: String,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     retryLabel: String = stringResource(R.string.action_retry),
     modifier: Modifier = Modifier,
 ) {
@@ -41,7 +41,7 @@ fun ErrorView(
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onRetry) { Text(retryLabel) }
+        if (onRetry != null) Button(onClick = onRetry) { Text(retryLabel) }
     }
 }
 
