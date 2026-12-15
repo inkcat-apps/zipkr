@@ -135,7 +135,7 @@ private fun rememberCopyHandler(onCopyPostalCode: () -> Unit): CopyHandler {
         context.copyToClipboard(label, text)
         view.lightHaptic()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(context, toastTpl.format(text), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, toastTpl.format(label), Toast.LENGTH_SHORT).show()
         }
         if (field == CopyField.Zip) onCopyPostalCode()
         lastCopied = field
