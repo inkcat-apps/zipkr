@@ -5,7 +5,7 @@
 
 [![개인정보 처리방침](https://img.shields.io/badge/Privacy-Policy-blue)](https://jewan100.github.io/privacy/zipkr/)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
-[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-7F52FF?logo=kotlin&logoColor=white)](#)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/Compose-Material3-4285F4?logo=jetpackcompose&logoColor=white)](#)
 
 ---
@@ -80,8 +80,8 @@ juso.api.key=YOUR_HAENGAN_KEY
 kakao.rest.api.key=YOUR_KAKAO_REST_KEY
 kakao.js.api.key=YOUR_KAKAO_JS_KEY
 
-# release 빌드 시 권장 (debug는 Google 공식 테스트 ID로 빌드됨)
-admob.app.id=ca-app-pub-...
+# release 빌드 필수. Play에 연결된 우편번호 앱과 그 앱의 배너 단위를 함께 사용 (debug는 Google 테스트 ID)
+admob.app.id=ca-app-pub-...~...
 admob.banner.unit.id=ca-app-pub-.../...
 ```
 
@@ -91,6 +91,8 @@ admob.banner.unit.id=ca-app-pub-.../...
 | `kakao.rest.api.key` | [Kakao Developers](https://developers.kakao.com/) | 영문 POI keyword 검색 |
 | `kakao.js.api.key` | Kakao Developers | 상세 시트 KakaoMap WebView |
 | `admob.app.id` / `admob.banner.unit.id` | [AdMob](https://admob.google.com/) | release 배너 광고 |
+
+AdMob에서 Google Play의 `com.inkcat.zipkr`에 연결된 **우편번호** 앱과 **ZIPKR 검색 하단 배너**를 선택한다. 이전 `우편번호(zipkr)` 항목은 기존 설치본에서 사용한다. 빌드 검사는 ID 형식과 게시자 일치 여부만 확인하므로 같은 게시자의 다른 앱을 선택하지 않도록 주의한다. 촬영용 `-Pzipkr.showAds=false`는 debug에만 적용된다.
 
 ### 출시 패키지
 
@@ -112,7 +114,7 @@ Firebase/Crashlytics/Analytics를 쓰려면 Firebase 콘솔에서 Android 앱 �
 ./gradlew assembleRelease
 
 # 단위 테스트
-./gradlew test
+./gradlew :app:testDebugUnitTest
 ```
 
 ---

@@ -11,16 +11,13 @@ import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.SearchHistoryRepository
 import com.jewan.zipkr.data.Sido
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -31,7 +28,6 @@ import javax.inject.Inject
  * searchNow()로 즉시 트리거도 지원한다.
  * 리스트 끝 도달 시 loadMore()를 통해 다음 page를 누적 로드한다.
  */
-@OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel
     @Inject
@@ -57,45 +53,33 @@ class SearchViewModel
                 .observeRecent()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-        private val queryFlow = MutableStateFlow("")
-        private var inFlight: Job? = null
-        private var loadMoreJob: Job? = null
-
-        // 마지막으로 트리거된 query를 추적해 debounce 흐름과 명시적 트리거(searchNow) 사이의
-        // 중복 호출을 차단한다. 사용자가 키보드 돋보기를 누르면 즉시 검색되고, 700ms 후 debounce가
-        // 같은 query를 다시 트리거하지 않도록 한다.
-        private var lastTriggeredQuery: String? = null
-
-        init {
-            viewModelScope.launch {
-                queryFlow
-                    .debounce(DEBOUNCE_MS)
-                    .distinctUntilChanged()
-                    .filter { it.length >= MIN_QUERY_LEN }
-                    // lastTriggeredQuery는 effective query 기준이므로 비교도 effective로 해야 한다.
-                    // 그렇지 않으면 사용자가 입력 후 700ms 이내에 시·도 칩을 눌렀을 때 debounce 발화로 같은 effective 호출이 한 번 더 발생한다.
-                    .filter { effectiveQuery(it, _uiState.value.selectedSido) != lastTriggeredQuery }
-                    .onEach { runSearch(it) }
-                    .collect { /* no-op */ }
-            }
-        }
+        // 자동 검색 대기, 첫 페이지, 다음 페이지는 동시에 진행하지 않는다.
+        private var searchJob: Job? = null
 
         fun onQueryChange(query: String) {
-            _uiState.value = _uiState.value.copy(query = query)
-            queryFlow.value = query
-            if (query.length < MIN_QUERY_LEN) {
-                _uiState.value = _uiState.value.copy(phase = SearchUiState.Phase.Idle)
+            if (query == _uiState.value.query) return
+            updateInput(_uiState.value.copy(query = query), delayMs = DEBOUNCE_MS)
+        }
+
+        fun onSidoChange(sido: Sido?) {
+            if (sido == _uiState.value.selectedSido) return
+            updateInput(_uiState.value.copy(selectedSido = sido), delayMs = 0)
+        }
+
+        private fun updateInput(
+            state: SearchUiState,
+            delayMs: Long,
+        ) {
+            if (state.query.length < MIN_QUERY_LEN) {
+                searchJob?.cancel()
+                _uiState.value = state.copy(phase = SearchUiState.Phase.Idle)
+            } else {
+                runSearch(state, delayMs)
             }
         }
 
-        /**
-         * 사용자가 명시적으로 즉시 검색을 누른 경우이다 (키보드 돋보기 / 재시도 버튼).
-         * lastTriggeredQuery를 reset해 같은 query라도 강제 호출하며, 이후 debounce 중복 차단을
-         * 함께 갱신한다.
-         */
         fun searchNow() {
-            lastTriggeredQuery = null
-            runSearch(_uiState.value.query)
+            runSearch(_uiState.value, delayMs = 0)
         }
 
         fun trackCopyPostalCode() {
@@ -103,23 +87,8 @@ class SearchViewModel
         }
 
         /**
-         * 시·도 칩 토글이다. null은 "전체"이고, 같은 칩을 다시 누르면 해제(null)된다.
-         * 명시적 사용자 액션이므로 debounce 없이 즉시 재검색한다 (현재 query의 effective 합성이 달라짐).
-         * lastTriggeredQuery는 effective query 기준이므로 sido만 바꿔도 새 호출이 트리거된다.
-         */
-        fun onSidoChange(sido: Sido?) {
-            // 같은 칩을 다시 누른 경우 (특히 "전체" 재클릭) 의미 변화가 없으므로 재호출을 막는다.
-            if (sido == _uiState.value.selectedSido) return
-            _uiState.value = _uiState.value.copy(selectedSido = sido)
-            if (_uiState.value.query.length >= MIN_QUERY_LEN) {
-                runSearch(_uiState.value.query)
-            }
-        }
-
-        /**
          * 리스트 끝에 도달했을 때 다음 page를 fetch한다.
          * 중복 호출 방지: isLoadingMore 상태이거나 hasNext가 false면 즉시 return한다.
-         * loadMoreJob을 추적해 새 query 검색(runSearch)에서 cancel할 수 있다.
          */
         fun loadMore() {
             val current = _uiState.value.phase as? SearchUiState.Phase.Success ?: return
@@ -138,9 +107,10 @@ class SearchViewModel
                 )
             // page 2+도 동일한 sido prefix를 유지해야 한다 (서울 검색의 다음 페이지가 전국으로 섞이면 안 됨).
             val effective = effectiveQuery(query, _uiState.value.selectedSido)
-            loadMoreJob =
+            searchJob =
                 viewModelScope.launch {
                     val result = repository.search(effective, page = current.currentPage + 1, pageSize = PAGE_SIZE)
+                    ensureActive()
                     val nextPhase = mapLoadMore(result, current)
                     _uiState.value = _uiState.value.copy(phase = nextPhase)
                 }
@@ -172,25 +142,27 @@ class SearchViewModel
                     )
             }
 
-        private fun runSearch(query: String) {
-            inFlight?.cancel()
-            // loadMore 진행 중에도 새 query 검색이 들어오면 stale 결과 덮어쓰기를 막기 위해 cancel한다.
-            loadMoreJob?.cancel()
-            if (query.isBlank()) {
-                _uiState.value = _uiState.value.copy(phase = SearchUiState.Phase.Idle)
+        private fun runSearch(
+            state: SearchUiState,
+            delayMs: Long,
+        ) {
+            searchJob?.cancel()
+            if (state.query.isBlank()) {
+                _uiState.value = state.copy(phase = SearchUiState.Phase.Idle)
                 return
             }
-            // effective query를 trigger 키로 쓰면 sido 변경만으로도 같은 base query에 대해 새 호출이 트리거된다.
-            val effective = effectiveQuery(query, _uiState.value.selectedSido)
-            lastTriggeredQuery = effective
-            analyticsTracker.trackSearchAddress(
-                queryType = query.searchQueryType(),
-                sidoSelected = _uiState.value.selectedSido != null,
-            )
-            _uiState.value = _uiState.value.copy(phase = SearchUiState.Phase.Loading)
-            inFlight =
+            // 대기 중에도 이전 결과로 다음 페이지를 요청할 수 없도록 즉시 상태를 바꾼다.
+            _uiState.value = state.copy(phase = SearchUiState.Phase.Loading)
+            searchJob =
                 viewModelScope.launch {
+                    delay(delayMs)
+                    analyticsTracker.trackSearchAddress(
+                        queryType = state.query.searchQueryType(),
+                        sidoSelected = state.selectedSido != null,
+                    )
+                    val effective = effectiveQuery(state.query, state.selectedSido)
                     val result = repository.search(effective, page = 1, pageSize = PAGE_SIZE)
+                    ensureActive()
                     _uiState.value = _uiState.value.copy(phase = mapFirstPage(result))
                 }
         }

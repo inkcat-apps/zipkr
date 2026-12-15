@@ -17,6 +17,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -79,6 +80,40 @@ class SearchViewModelTest {
                 assertThat(first.query).isEmpty()
                 assertThat(first.phase).isEqualTo(SearchUiState.Phase.Idle)
             }
+        }
+
+    @Test
+    fun `검색 중 입력을 지우면 이전 응답이 Idle을 덮어쓰지 않는다`() =
+        runTest {
+            coEvery { repository.search("강남", 1, 50) } coAnswers {
+                delay(100)
+                Result.Success(AddressPage(emptyList(), 1, 0))
+            }
+
+            viewModel.onQueryChange("강남")
+            viewModel.searchNow()
+            viewModel.onQueryChange("")
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+
+            assertThat(viewModel.uiState.value).isEqualTo(SearchUiState())
+            coVerify(exactly = 1) { repository.search("강남", 1, 50) }
+        }
+
+    @Test
+    fun `검색어를 지우고 곧바로 다시 입력하면 같은 검색어도 자동 검색한다`() =
+        runTest {
+            coEvery { repository.search("강남", 1, 50) } returns Result.Success(AddressPage(emptyList(), 1, 0))
+
+            viewModel.onQueryChange("강남")
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+            viewModel.onQueryChange("")
+            viewModel.onQueryChange("강남")
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST - 1)
+            coVerify(exactly = 1) { repository.search("강남", 1, 50) }
+            advanceTimeBy(2)
+
+            coVerify(exactly = 2) { repository.search("강남", 1, 50) }
+            assertThat(viewModel.uiState.value.phase).isEqualTo(SearchUiState.Phase.Empty)
         }
 
     @Test
@@ -284,23 +319,42 @@ class SearchViewModelTest {
             viewModel.onQueryChange("강남")
             viewModel.searchNow()
 
-            // 내부 StateFlow에 직접 접근 불가이므로, loadMore를 두 번 연속 호출해 동작을 검증한다.
-            // UnconfinedTestDispatcher 환경에서는 첫 loadMore가 isLoadingMore = true로 설정 후
-            // 두 번째 loadMore가 즉시 차단되어야 한다.
-            // 주의: repository.search(page=2)를 stub하지 않았으므로, 호출 시 mockk 예외가 발생한다.
-            // 차단 성공 시 예외 없이 통과한다.
-            coEvery { repository.search("강남", 2, 50) } returns
-                Result.Success(
-                    AddressPage(items = emptyList(), currentPage = 2, totalCount = 200),
-                )
+            coEvery { repository.search("강남", 2, 50) } coAnswers {
+                delay(100)
+                Result.Success(AddressPage(emptyList(), 2, 200))
+            }
 
-            // 첫 loadMore이다 (isLoadingMore = true로 전환).
             viewModel.loadMore()
-            // 두 번째 loadMore는 isLoadingMore = false가 되기 전에 호출해야 하지만
-            // UnconfinedTestDispatcher에서는 즉시 완료된다. 직접 상태 검증으로 대체한다.
-            val afterFirst = viewModel.uiState.value.phase
-            // loadMore 완료 후에는 isLoadingMore = false이어야 한다.
-            assertThat((afterFirst as SearchUiState.Phase.Success).isLoadingMore).isFalse()
+            viewModel.loadMore()
+            advanceTimeBy(101)
+
+            coVerify(exactly = 1) { repository.search("강남", 2, 50) }
+            val phase = viewModel.uiState.value.phase as SearchUiState.Phase.Success
+            assertThat(phase.isLoadingMore).isFalse()
+        }
+
+    @Test
+    fun `검색어 변경 시 진행 중인 다음 페이지를 취소하고 새 검색의 첫 페이지부터 요청한다`() =
+        runTest {
+            val list = listOf(testAddress("11111", "도로명", "지번", "Eng"))
+            coEvery { repository.search("강남", 1, 50) } returns Result.Success(AddressPage(list, 1, 100))
+            coEvery { repository.search("강남", 2, 50) } coAnswers {
+                delay(100)
+                Result.Success(AddressPage(list, 2, 100))
+            }
+            coEvery { repository.search("강북", 1, 50) } returns Result.Success(AddressPage(emptyList(), 1, 0))
+
+            viewModel.onQueryChange("강남")
+            viewModel.searchNow()
+            viewModel.loadMore()
+            viewModel.onQueryChange("강북")
+            advanceTimeBy(101)
+            assertThat(viewModel.uiState.value.phase).isEqualTo(SearchUiState.Phase.Loading)
+            viewModel.loadMore()
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST)
+
+            coVerify(exactly = 0) { repository.search("강북", 2, 50) }
+            assertThat(viewModel.uiState.value.phase).isEqualTo(SearchUiState.Phase.Empty)
         }
 
     // ------------------------------------------------------------------ 시·도 칩 케이스
@@ -381,8 +435,6 @@ class SearchViewModelTest {
     @Test
     fun `query 입력 후 debounce 만료 전 시도 변경 시 같은 effective 호출이 두 번 일어나지 않는다`() =
         runTest {
-            // dedup 회귀 가드: queryFlow의 filter가 raw로 비교하면, sido 선택으로 effective 호출이 먼저 나간 뒤
-            // debounce 발화 시 raw가 lastTriggeredQuery(effective)와 달라 한 번 더 같은 effective가 호출된다.
             coEvery { repository.search("서울특별시 테헤란로", 1, 50) } returns
                 Result.Success(AddressPage(items = emptyList(), currentPage = 1, totalCount = 0))
 

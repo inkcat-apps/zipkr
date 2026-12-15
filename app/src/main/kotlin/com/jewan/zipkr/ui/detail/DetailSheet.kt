@@ -68,12 +68,14 @@ fun DetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val coordinatePhase by viewModel.coordinate.collectAsState()
+    // The activity-scoped ViewModel can still hold the previous address on the first frame.
+    var coordinatePhase by remember(address.roadAddress) { mutableStateOf<CoordinatePhase>(CoordinatePhase.Loading) }
 
     LaunchedEffect(address.roadAddress) {
         viewModel.fetchCoordinate(address.roadAddress)
         // v1.1k: 시트 진입을 "최근 본 주소" 누적 시그널로 사용한다.
         viewModel.rememberRecent(address)
+        viewModel.coordinate.collect { coordinatePhase = it }
     }
 
     val isFavorite by viewModel.isFavoriteFlow(address).collectAsState(initial = false)
