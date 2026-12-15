@@ -8,6 +8,16 @@ import org.junit.Test
  * 행안부 도로명주소 API errorCode 명세 기반이다.
  */
 class AppErrorTest {
+    @Test
+    fun `입력이나 설정을 고쳐야 하는 오류에는 재시도를 표시하지 않는다`() {
+        listOf("E0001", "E0002", "E0014", "E0003", "E0005", "E0006", "E0008", "E0009", "E0010", "E0013").forEach {
+            assertThat(AppError.ApiBadResponse(it).canRetry).isFalse()
+        }
+        assertThat(AppError.Network().canRetry).isTrue()
+        assertThat(AppError.Unknown().canRetry).isTrue()
+        assertThat(AppError.ApiBadResponse("E9999").canRetry).isTrue()
+    }
+
     // ── isAuthError (E0001 / E0002 / E0014) ────────────────────────────────
 
     @Test

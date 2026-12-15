@@ -3,6 +3,7 @@ package com.jewan.zipkr.ui.components
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.jewan.zipkr.data.Coordinate
+import com.jewan.zipkr.util.MAP_ERROR_TITLE
 import com.jewan.zipkr.util.buildKakaoMapHtml
 
 private const val MAP_BASE_URL = "https://localhost"
@@ -36,6 +38,7 @@ private val MAP_CORNER_RADIUS = 16.dp
 fun KakaoMapWebView(
     coord: Coordinate,
     jsKey: String,
+    onFailure: () -> Unit,
     modifier: Modifier = Modifier,
     level: Int = 3,
 ) {
@@ -51,6 +54,15 @@ fun KakaoMapWebView(
                     )
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                webChromeClient =
+                    object : WebChromeClient() {
+                        override fun onReceivedTitle(
+                            view: WebView,
+                            title: String?,
+                        ) {
+                            if (title == MAP_ERROR_TITLE) onFailure()
+                        }
+                    }
                 tag = html
                 setOnTouchListener { view, event ->
                     if (event.action == MotionEvent.ACTION_DOWN) {
@@ -61,6 +73,7 @@ fun KakaoMapWebView(
                 loadDataWithBaseURL(MAP_BASE_URL, html, MAP_MIME_TYPE, MAP_ENCODING, null)
             }
         },
+        onRelease = { it.destroy() },
         update = { webView ->
             if (webView.tag != html) {
                 webView.tag = html

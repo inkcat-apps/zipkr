@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -239,26 +240,38 @@ private fun MapArea(
         when (phase) {
             CoordinatePhase.Loading -> MapPlaceholder { CircularProgressIndicator() }
             is CoordinatePhase.Success ->
-                KakaoMapWebView(
-                    coord = phase.coordinate,
-                    jsKey = BuildConfig.KAKAO_JS_KEY,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                key(phase.coordinate) {
+                    var failed by remember { mutableStateOf(false) }
+                    if (BuildConfig.KAKAO_JS_KEY.isBlank()) {
+                        MapFailure(onRetry = null)
+                    } else if (failed) {
+                        MapFailure(onRetry = { failed = false })
+                    } else {
+                        KakaoMapWebView(
+                            coord = phase.coordinate,
+                            jsKey = BuildConfig.KAKAO_JS_KEY,
+                            onFailure = { failed = true },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
             is CoordinatePhase.Failure -> MapFailure(onRetry = onRetry)
         }
     }
 }
 
 @Composable
-private fun MapFailure(onRetry: () -> Unit) {
+private fun MapFailure(onRetry: (() -> Unit)?) {
     MapPlaceholder {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = stringResource(R.string.map_load_failed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.map_load_retry))
+            if (onRetry != null) {
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.map_load_retry))
+                }
             }
         }
     }

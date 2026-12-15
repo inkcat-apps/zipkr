@@ -10,6 +10,7 @@ import com.jewan.zipkr.data.AddressRepository
 import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.SearchHistoryRepository
 import com.jewan.zipkr.data.Sido
+import com.jewan.zipkr.data.isEnglishOnly
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -163,23 +164,19 @@ class SearchViewModel
                     val effective = effectiveQuery(state.query, state.selectedSido)
                     val result = repository.search(effective, page = 1, pageSize = PAGE_SIZE)
                     ensureActive()
-                    _uiState.value = _uiState.value.copy(phase = mapFirstPage(result))
+                    val englishSido = state.selectedSido?.takeIf { state.query.isEnglishOnly() }
+                    _uiState.value = state.copy(phase = mapFirstPage(result, englishSido))
                 }
         }
 
-        /**
-         * 사용자 입력 query 앞에 시·도 prefix를 붙인 effective query를 반환한다.
-         * sido가 null("전체")이면 query 그대로 반환한다.
-         * 5자리 숫자(우편번호)는 그 자체로 지역을 포함하므로 sido prefix를 합성하면 빈 결과가 되기에 무시한다.
-         * Repository·캐싱·페이징은 본 effective query를 단일 키로 사용한다.
-         */
+        // 영문 검색은 한글을 붙이면 카카오로 전달되지 않으므로 반환된 주소에서 시·도를 거른다.
         private fun effectiveQuery(
             query: String,
             sido: Sido?,
         ): String =
             when {
                 sido == null -> query
-                query.matches(POSTAL_CODE_PATTERN) -> query
+                query.matches(POSTAL_CODE_PATTERN) || query.isEnglishOnly() -> query
                 else -> "${sido.apiPrefix} $query"
             }
 
@@ -190,18 +187,27 @@ class SearchViewModel
                 else -> SearchQueryType.Korean
             }
 
-        private fun String.isEnglishOnly(): Boolean = none { it in '가'..'힣' || it in 'ㄱ'..'ㆎ' } && any { it.isLetter() }
-
         /** 첫 page(runSearch) 결과를 매핑한다. accumulated 없이 단순 변환만 한다. */
-        private fun mapFirstPage(result: Result<AddressPage>): SearchUiState.Phase =
+        private fun mapFirstPage(
+            result: Result<AddressPage>,
+            englishSido: Sido?,
+        ): SearchUiState.Phase =
             when (result) {
                 is Result.Success -> {
                     val page = result.value
-                    if (page.items.isEmpty()) {
+                    val items =
+                        if (englishSido == null) {
+                            page.items
+                        } else {
+                            page.items.filter {
+                                it.sido.ifBlank { it.roadAddress.substringBefore(' ') } == englishSido.apiPrefix
+                            }
+                        }
+                    if (items.isEmpty()) {
                         SearchUiState.Phase.Empty
                     } else {
                         SearchUiState.Phase.Success(
-                            results = page.items,
+                            results = items,
                             currentPage = page.currentPage,
                             hasNext = page.hasNext(PAGE_SIZE),
                         )

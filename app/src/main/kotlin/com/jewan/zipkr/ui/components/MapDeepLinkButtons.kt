@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,10 +104,25 @@ private fun openOrFallback(
     deepLink: String,
     webFallback: String,
 ) {
-    val deepIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink))
-    try {
-        context.startActivity(deepIntent)
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webFallback)))
-    }
+    val opened =
+        openMapLinks(deepLink, webFallback) { url ->
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    if (!opened) Toast.makeText(context, R.string.map_load_failed, Toast.LENGTH_SHORT).show()
 }
+
+internal fun openMapLinks(
+    deepLink: String,
+    webFallback: String,
+    launch: (String) -> Unit,
+): Boolean =
+    listOf(deepLink, webFallback).any { url ->
+        try {
+            launch(url)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }

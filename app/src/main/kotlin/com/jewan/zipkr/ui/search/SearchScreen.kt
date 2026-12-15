@@ -248,7 +248,7 @@ private fun EmptyResultPanel(query: String) {
  * AppError type을 strings.xml 리소스 키로 매핑한다.
  * ViewModel은 type만 보내고, 본 함수에서 사용자 가시 문자열을 결정해 i18n 시 strings-en.xml 추가만으로 EN 대응이 끝난다.
  */
-private fun errorMessageRes(error: AppError): Int =
+internal fun errorMessageRes(error: AppError): Int =
     when (error) {
         is AppError.Network -> R.string.error_network
         is AppError.Unknown -> R.string.error_unknown
@@ -362,7 +362,7 @@ private fun SearchBody(
         is SearchUiState.Phase.Error ->
             ErrorView(
                 message = stringResource(errorMessageRes(phase.error)),
-                onRetry = callbacks.onRetry,
+                onRetry = callbacks.onRetry.takeIf { phase.error.canRetry },
             )
         is SearchUiState.Phase.Success ->
             SearchResultsList(

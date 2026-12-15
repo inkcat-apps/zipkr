@@ -9,6 +9,6 @@ data class AddressPage(
     val currentPage: Int,
     val totalCount: Int,
 ) {
-    /** 다음 page가 더 있는지 (currentPage * pageSize < totalCount). */
-    fun hasNext(pageSize: Int): Boolean = currentPage * pageSize < totalCount
+    // 영문 검색은 여러 도로명의 결과를 합쳐 한 번에 pageSize보다 많이 반환할 수 있다.
+    fun hasNext(pageSize: Int): Boolean = items.size < totalCount && currentPage.toLong() * pageSize < totalCount
 }

@@ -92,7 +92,7 @@ admob.banner.unit.id=ca-app-pub-.../...
 | `kakao.js.api.key` | Kakao Developers | 상세 시트 KakaoMap WebView |
 | `admob.app.id` / `admob.banner.unit.id` | [AdMob](https://admob.google.com/) | release 배너 광고 |
 
-AdMob에서 Google Play의 `com.inkcat.zipkr`에 연결된 **우편번호** 앱과 **ZIPKR 검색 하단 배너**를 선택한다. 이전 `우편번호(zipkr)` 항목은 기존 설치본에서 사용한다. 빌드 검사는 ID 형식과 게시자 일치 여부만 확인하므로 같은 게시자의 다른 앱을 선택하지 않도록 주의한다. 촬영용 `-Pzipkr.showAds=false`는 debug에만 적용된다.
+AdMob에서 Google Play의 `com.inkcat.zipkr`에 연결된 **우편번호** 앱과 **ZIPKR 검색 하단 배너**를 선택한다. 이전 `우편번호(zipkr)` 항목은 기존 설치본에서 사용한다. 출시 빌드는 검색·지도 키 3개가 모두 있어야 하며, 앱 ID와 배너 ID가 승인된 조합과 일치해야 한다. 광고 단위를 교체할 때는 AdMob에서 소속 앱을 확인한 뒤 두 ID를 줄바꿈 하나로 연결한 값(마지막 줄바꿈 제외)의 SHA-256을 `app/build.gradle.kts`에 갱신한다. 촬영용 `-Pzipkr.showAds=false`는 debug에만 적용된다.
 
 ### 출시 패키지
 

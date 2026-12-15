@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Properties
 
 plugins {
@@ -55,8 +57,8 @@ android {
         applicationId = releaseApplicationId
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -199,12 +201,15 @@ dependencies {
 // Keep debug and IDE sync usable without local release IDs.
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
-        val publisher = admobAppId.substringBefore('~')
-        check(
-            admobAppId.matches(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}")) &&
-                publisher != "ca-app-pub-3940256099942544" &&
-                admobBannerUnitId.matches(Regex("$publisher/[0-9]{10}")),
-        ) { "Release requires matching non-test admob.app.id and admob.banner.unit.id in local.properties" }
+        for (key in listOf("juso.api.key", "kakao.rest.api.key", "kakao.js.api.key")) {
+            check(!localProps.getProperty(key).isNullOrBlank()) { "Release requires $key in local.properties" }
+        }
+        // Pin the Play-linked app and its banner together. A publisher can own several apps.
+        val pair = "$admobAppId\n$admobBannerUnitId".toByteArray()
+        val digest = MessageDigest.getInstance("SHA-256").digest(pair)
+        check(HexFormat.of().formatHex(digest) == "e1e53645591aa13bc60c131ebbb28e02e1e8a9510f6ccfc599b39fc5c1926cba") {
+            "Release requires the ZIPKR Play app and its search banner in local.properties"
+        }
     }
 }
 
