@@ -57,12 +57,11 @@ else
     "https://business.juso.go.kr/addrlink/addrLinkApi.do?resultType=json&confmKey=${JUSO_KEY}&currentPage=1&countPerPage=1&keyword=%EA%B0%95%EB%82%A8" \
     2>/dev/null)"
   JUSO_CODE="$(printf '%s' "$JUSO_BODY" | sed -n 's/.*"errorCode":"\([^"]*\)".*/\1/p')"
-  JUSO_MSG="$(printf '%s' "$JUSO_BODY" | sed -n 's/.*"errorMessage":"\([^"]*\)".*/\1/p')"
   if [ "$JUSO_CODE" = "0" ]; then
     check "승인키" 0 "정상 (errorCode=0)"
   else
     # E0001/E0002/E0014 = 인증 계열. E0014 가 "개발승인키 기간 만료"다.
-    check "승인키" 1 "errorCode=${JUSO_CODE:-응답없음} · ${JUSO_MSG:-메시지없음}"
+    check "승인키" 1 "errorCode=${JUSO_CODE:-응답없음}"
   fi
 fi
 echo
@@ -94,19 +93,19 @@ fi
 echo
 
 # ── AdMob 실 ID ───────────────────────────────────────────────────────────
-# 값이 없으면 release 가 테스트 ID로 빌드된다 — 출시해도 수익이 0이다.
+# 형식과 게시자 일치 여부는 release 빌드에서 추가로 검사한다.
 echo "AdMob release ID"
 for k in admob.app.id admob.banner.unit.id; do
   if [ -n "$(prop "$k")" ]; then
     check "$k" 0 "존재함"
   else
-    check "$k" 1 "없음 — release 가 테스트 ID로 빌드된다"
+    check "$k" 1 "없음 — release 빌드 불가"
   fi
 done
 echo
 
 if [ "$FAILED" -eq 0 ]; then
-  green "전부 정상. 출시 진행 가능."
+  green "API 응답 및 필수 설정 확인 완료."
 else
   red "실패 항목이 있다. 고치기 전에는 제출하지 않는다."
 fi

@@ -2,6 +2,7 @@ package com.jewan.zipkr.data
 
 import com.jewan.zipkr.data.provider.kakao.KakaoDocument
 import com.jewan.zipkr.data.provider.kakao.KakaoLocalApi
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -27,11 +28,9 @@ class CoordinateRepositoryImpl
             return if (cached != null) {
                 Result.Success(cached)
             } else {
-                runCatching { api.geocode(roadAddress) }
-                    .fold(
-                        onSuccess = { response -> handleSuccess(roadAddress, response.documents.firstOrNull()) },
-                        onFailure = { throwable -> handleFailure(throwable) },
-                    )
+                runCatching {
+                    handleSuccess(roadAddress, api.geocode(roadAddress).documents.firstOrNull())
+                }.getOrElse(::handleFailure)
             }
         }
 
@@ -47,6 +46,8 @@ class CoordinateRepositoryImpl
 
         private fun handleFailure(throwable: Throwable): Result<Coordinate> =
             when (throwable) {
+                is CancellationException -> throw throwable
+                is IllegalArgumentException -> Result.Failure(AppError.ApiBadResponse("KAKAO_INVALID_COORDINATE"))
                 is IOException -> Result.Failure(AppError.Network(cause = throwable))
                 else -> Result.Failure(AppError.Unknown(cause = throwable))
             }

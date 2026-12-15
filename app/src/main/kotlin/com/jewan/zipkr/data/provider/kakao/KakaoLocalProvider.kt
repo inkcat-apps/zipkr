@@ -5,6 +5,7 @@ import com.jewan.zipkr.data.AppError
 import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.provider.AddressProvider
 import com.jewan.zipkr.data.provider.juso.JusoApiProvider
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
@@ -36,25 +37,25 @@ class KakaoLocalProvider
             pageSize: Int,
         ): Result<AddressPage> =
             try {
-                Timber.d("Kakao chain start: query=%s", query)
                 val keywordResponse = kakaoApi.searchByKeyword(query)
                 val roadAddresses =
                     keywordResponse.documents
                         .map { it.roadAddressName }
                         .filter { it.isNotBlank() }
                         .distinct()
-                Timber.d("Kakao roadAddresses: %s", roadAddresses)
 
                 if (roadAddresses.isEmpty()) {
                     Result.Success(AddressPage(items = emptyList(), currentPage = page, totalCount = 0))
                 } else {
                     chainToJuso(roadAddresses, page, pageSize)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (io: IOException) {
-                Timber.w(io, "Kakao keyword chain network failure: query=%s", query)
+                Timber.w("Kakao keyword chain network failure")
                 Result.Failure(AppError.Network(io))
-            } catch (t: Throwable) {
-                Timber.e(t, "Kakao keyword chain unknown failure: query=%s", query)
+            } catch (t: Exception) {
+                Timber.e("Kakao keyword chain unknown failure")
                 Result.Failure(AppError.Unknown(t))
             }
 

@@ -7,6 +7,7 @@ import com.jewan.zipkr.data.provider.kakao.KakaoLocalApi
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
@@ -49,6 +50,29 @@ class CoordinateRepositoryImplTest {
 
             assertThat(result).isInstanceOf(Result.Failure::class.java)
             assertThat((result as Result.Failure).error).isInstanceOf(AppError.Network::class.java)
+        }
+
+    @Test
+    fun `잘못된 좌표는 실패로 반환하고 캐시하지 않는다`() =
+        runTest {
+            val invalid =
+                listOf("", "NaN", "Infinity", "181").map { KakaoDocument(it, "37") } + KakaoDocument("127", "-91")
+            for (document in invalid) {
+                coEvery { api.geocode("주소") } returns KakaoGeocodeResponse(listOf(document))
+
+                val failure = repo.fetchCoordinate("주소") as Result.Failure
+
+                assertThat(failure.error).isInstanceOf(AppError.ApiBadResponse::class.java)
+            }
+            coVerify(exactly = invalid.size) { api.geocode("주소") }
+        }
+
+    @Test(expected = CancellationException::class)
+    fun `좌표 요청 취소는 오류로 변환하지 않는다`() =
+        runTest {
+            coEvery { api.geocode("주소") } throws CancellationException("cancel")
+
+            repo.fetchCoordinate("주소")
         }
 
     @Test

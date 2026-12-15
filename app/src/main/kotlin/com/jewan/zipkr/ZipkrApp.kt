@@ -23,7 +23,7 @@ class ZipkrApp : Application() {
         } else {
             Timber.plant(CrashlyticsTree())
         }
-        configureAds()
+        if (BuildConfig.SHOW_ADS) configureAds()
     }
 
     private fun configureAds() {
@@ -31,6 +31,8 @@ class ZipkrApp : Application() {
             MobileAds
                 .getRequestConfiguration()
                 .toBuilder()
+                // ZIPKR has no age screen, so every request gets child-directed treatment.
+                .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
                 .build()
         MobileAds.setRequestConfiguration(requestConfiguration)

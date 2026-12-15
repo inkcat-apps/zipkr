@@ -12,7 +12,6 @@ import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import javax.inject.Named
 import javax.inject.Singleton
@@ -28,23 +27,12 @@ object NetworkModule {
             coerceInputValues = true
         }
 
-    @Provides
-    @Singleton
-    fun provideLoggingInterceptor(): HttpLoggingInterceptor =
-        HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
-        }
-
     // ---- 행안부 (Juso) ------------------------------------------------------
 
     @Provides
     @Singleton
     @Named(DiQualifiers.JUSO_OKHTTP)
-    fun provideJusoOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient =
-        OkHttpClient
-            .Builder()
-            .addInterceptor(loggingInterceptor)
-            .build()
+    fun provideJusoOkHttpClient(): OkHttpClient = OkHttpClient()
 
     @Provides
     @Singleton
@@ -80,7 +68,6 @@ object NetworkModule {
     @Named(DiQualifiers.KAKAO_OKHTTP)
     fun provideKakaoOkHttpClient(
         @Named(DiQualifiers.KAKAO_REST_API_KEY) apiKey: String,
-        loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient {
         val authInterceptor =
             Interceptor { chain ->
@@ -95,7 +82,6 @@ object NetworkModule {
         return OkHttpClient
             .Builder()
             .addInterceptor(authInterceptor)
-            .addInterceptor(loggingInterceptor)
             .build()
     }
 

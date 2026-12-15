@@ -13,8 +13,10 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -60,6 +62,23 @@ class DetailViewModelTest {
 
             val phase = viewModel.coordinate.value as CoordinatePhase.Success
             assertThat(phase.coordinate.longitude).isEqualTo(126.0)
+        }
+
+    @Test
+    fun `이전 주소의 늦은 응답이 새 주소의 좌표를 덮지 않는다`() =
+        runTest {
+            coEvery { repo.fetchCoordinate("A") } coAnswers {
+                delay(100)
+                Result.Success(Coordinate(126.0, 36.0))
+            }
+            val latest = Coordinate(127.0, 37.0)
+            coEvery { repo.fetchCoordinate("B") } returns Result.Success(latest)
+
+            viewModel.fetchCoordinate("A")
+            viewModel.fetchCoordinate("B")
+            advanceUntilIdle()
+
+            assertThat(viewModel.coordinate.value).isEqualTo(CoordinatePhase.Success(latest))
         }
 
     @Test
