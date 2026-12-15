@@ -1,56 +1,56 @@
 <resources>
     <string name="app_name">ZipKR</string>
-    <string name="search_placeholder">Search in Korean or English</string>
-    <string name="empty_title">Find any Korean zip code</string>
-    <string name="empty_description">In English, try a building, station, or landmark (e.g. "Gangnam Station").</string>
-    <string name="empty_results_title">No results found</string>
-    <string name="empty_results_description">Try a building, station, or landmark name.</string>
+    <string name="search_placeholder">Address or postal code</string>
+    <string name="empty_title">Find a postal code in Korea</string>
+    <string name="empty_description">Try a street, building, or station name.\nEnter a 5-digit postal code to find an address.</string>
+    <string name="empty_results_title">No matching addresses</string>
+    <string name="empty_results_description">Check the spelling or try a nearby landmark.</string>
     <string name="copy_toast">%1$s copied</string>
-    <string name="copy_zip_label">Zip code</string>
+    <string name="copy_zip_label">Postal code</string>
     <string name="copy_zip_short">Zip</string>
     <string name="copy_road_label">Road address</string>
     <string name="copy_road_short">Road</string>
-    <string name="copy_jibun_label">Lot address</string>
+    <string name="copy_jibun_label">Lot number address</string>
     <string name="copy_jibun_short">Lot</string>
     <string name="copy_english_label">English address</string>
     <string name="copy_english_short">English</string>
     <string name="clear_query_action">Clear search</string>
 
     <!-- Province (시·도) filter — anchor + bottom sheet pattern -->
-    <string name="sido_anchor_default">All Korea</string>
+    <string name="sido_anchor_default">All regions</string>
     <string name="sido_anchor_action">Select region</string>
     <string name="sido_sheet_title">Select region</string>
-    <string name="sido_sheet_reset">↻ Reset</string>
-    <string name="load_more_retry">Failed to load more. Retry</string>
+    <string name="sido_sheet_reset">Show all regions</string>
+    <string name="load_more_retry">Load more results again</string>
 
     <!-- Error messages: ViewModel sends only AppError type, Composable maps to these keys.
          Leads with "what to do next", but each failure kind must read differently — see values/strings.xml. -->
-    <string name="error_network">Check your internet connection</string>
-    <string name="error_api">The address service returned an error. Please try again later</string>
-    <string name="error_unknown">Something went wrong. Please try again later</string>
-    <string name="error_auth">The address service is temporarily suspended. We are working to restore it</string>
-    <string name="error_path">There is a problem connecting to the address service. Please update to the latest version</string>
-    <string name="error_empty_query">Please enter a search term</string>
-    <string name="error_query_too_broad">Too many results. Please be more specific</string>
-    <string name="error_query_too_short">Please enter a longer keyword</string>
-    <string name="error_numeric_only">Numbers alone cannot be searched</string>
-    <string name="error_invalid_query">Some characters are not allowed</string>
+    <string name="error_network">Check your internet connection.</string>
+    <string name="error_api">The address service is unavailable. Try again later.</string>
+    <string name="error_unknown">Search failed. Please try again.</string>
+    <string name="error_auth">Search is unavailable because the address service could not verify the app.</string>
+    <string name="error_path">The app cannot connect to the address service. Check for an app update.</string>
+    <string name="error_empty_query">Enter an address or postal code.</string>
+    <string name="error_query_too_broad">Too many matches. Add a street or neighborhood name.</string>
+    <string name="error_query_too_short">Enter a few more letters to search.</string>
+    <string name="error_numeric_only">Enter all 5 digits of the postal code or add a street name.</string>
+    <string name="error_invalid_query">The search contains unsupported characters. Try removing special characters.</string>
 
     <!-- Zip code reverse search — 5-digit numeric input matches no address. -->
-    <string name="empty_zip_results_title">No address for this zip code</string>
-    <string name="empty_zip_results_description">Please double-check the 5-digit zip code.</string>
+    <string name="empty_zip_results_title">No addresses found for this postal code</string>
+    <string name="empty_zip_results_description">Check all 5 digits and try again.</string>
 
     <!-- Detail screen — external maps + Kakao Map embed -->
     <string name="map_open_kakao">Kakao Map</string>
     <string name="map_open_naver">Naver Map</string>
-    <string name="map_load_failed">Map failed to load</string>
-    <string name="map_load_retry">Retry</string>
+    <string name="map_load_failed">The map could not load</string>
+    <string name="map_load_retry">Reload map</string>
 
     <!-- v1.1k history &amp; favorites -->
     <string name="favorite_add">Add to favorites</string>
     <string name="favorite_remove">Remove from favorites</string>
     <string name="favorites_section_title">Favorites</string>
-    <string name="recent_section_title">Recent</string>
+    <string name="recent_section_title">Recently viewed</string>
 
     <!-- Common actions — reused across screens. -->
     <string name="action_retry">Retry</string>

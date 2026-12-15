@@ -244,7 +244,7 @@ private fun rememberSearchCallbacks(
                 view.lightHaptic()
                 // Android 13+ (API 33+)는 시스템이 자동 클립보드 토스트를 띄우므로 중복을 막는다.
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                    Toast.makeText(context, copyToastTemplate.format(text), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, copyToastTemplate.format(label), Toast.LENGTH_SHORT).show()
                 }
             },
             onCardClick = onCardClick,
