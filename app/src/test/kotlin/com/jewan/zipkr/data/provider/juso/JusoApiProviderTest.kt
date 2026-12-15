@@ -16,6 +16,21 @@ class JusoApiProviderTest {
     private val provider = JusoApiProvider(api = api, apiKey = apiKey)
 
     @Test
+    fun `우편번호 검색에서 건물명에만 숫자가 일치하는 주소는 제외한다`() =
+        runTest {
+            val row = JusoAddressDto("가상로 1", "가상동 1", "Test", "04524", bdNm = "00000")
+            coEvery { api.search(any(), any(), any(), any()) } returns
+                JusoSearchResponse(JusoResults(JusoCommon("0", "정상", "1"), listOf(row)))
+
+            val wrong = provider.search("00000", 1, 50) as Result.Success
+            val exact = provider.search("04524", 1, 50) as Result.Success
+
+            assertThat(wrong.value.items).isEmpty()
+            assertThat(wrong.value.totalCount).isEqualTo(0)
+            assertThat(exact.value.items).containsExactly(row.toDomain())
+        }
+
+    @Test
     fun `정상 응답이면 AddressPage를 반환한다`() =
         runTest {
             coEvery { api.search(any(), any(), any(), any()) } returns

@@ -38,7 +38,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -68,27 +67,6 @@ private val SEARCH_BAR_RADIUS = 14.dp
 private val ZIP_QUERY_PATTERN = Regex("""\d{5}""")
 
 /**
- * 진입 즉시 입력창에 포커스 + 키보드 노출을 자동 트리거하는 hook.
- * focus는 OutlinedTextField에 connect용으로, keyboard는 카드 탭/시트 열기 등 hide 용으로 호출자가 함께 사용한다.
- */
-@Composable
-private fun rememberAutoFocusKeyboard(): Pair<FocusRequester, SoftwareKeyboardController?> {
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        // SHOW_ADS 는 광고 노출 플래그인 동시에 **스토어 스크린샷 촬영 모드 스위치**로 쓴다
-        // (`-Pzipkr.showAds=false`). 촬영 시 키보드가 화면 절반을 가리면 결과 카드가 안 보이므로
-        // 자동 포커스도 함께 끈다. 광고와 키보드는 무관하지만 촬영 모드가 이 하나뿐이라 재사용한다.
-        // 촬영 목적 외에는 이 값을 false 로 빌드하지 않는다 — 즉시성(진입 즉시 입력)이 사라진다.
-        if (BuildConfig.SHOW_ADS) {
-            focus.requestFocus()
-            keyboard?.show()
-        }
-    }
-    return focus to keyboard
-}
-
-/**
  * 검색 메인 화면이다.
  * - 진입 시 입력창 자동 포커스 + 키보드 자동 표시 (즉시성).
  * - 결과 카드 우측 복사 버튼은 우편번호만 클립보드 복사 + 토스트 + 햅틱.
@@ -103,7 +81,7 @@ fun SearchScreen(viewModel: SearchViewModel = hiltViewModel()) {
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
-    val (focus, keyboard) = rememberAutoFocusKeyboard()
+    val keyboard = LocalSoftwareKeyboardController.current
     val copyToastTemplate = stringResource(R.string.copy_toast)
 
     // 시트 열림 상태는 순수 UI라 ViewModel이 아닌 화면 내 saveable로 관리한다 (Address는 @Parcelize).
@@ -134,7 +112,6 @@ fun SearchScreen(viewModel: SearchViewModel = hiltViewModel()) {
             state = state,
             favorites = favorites,
             recent = recent,
-            focus = focus,
             callbacks = callbacks,
             contentPadding = padding,
         )
@@ -184,7 +161,6 @@ private fun SearchScreenContent(
     state: SearchUiState,
     favorites: List<Address>,
     recent: List<Address>,
-    focus: FocusRequester,
     callbacks: SearchCallbacks,
     contentPadding: PaddingValues,
 ) {
@@ -202,7 +178,6 @@ private fun SearchScreenContent(
                 query = state.query,
                 onQueryChange = callbacks.onQueryChange,
                 onSearch = callbacks.onSubmit,
-                focus = focus,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -302,9 +277,17 @@ private fun SearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
-    focus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Scaffold composes its content during layout. Request focus only once the field is attached.
+    LaunchedEffect(Unit) {
+        if (BuildConfig.SHOW_ADS) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,

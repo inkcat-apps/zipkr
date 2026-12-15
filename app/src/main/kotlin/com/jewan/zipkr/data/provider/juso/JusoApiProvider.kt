@@ -33,11 +33,14 @@ class JusoApiProvider
                 val errorCode = common.errorCode
                 val totalCount = common.totalCount.toIntOrNull() ?: 0
                 if (errorCode == SUCCESS_CODE) {
+                    // A numeric keyword can match a building name even when the postal code differs.
+                    val rows = response.results.juso
+                    val matches = if (query.matches(POSTAL_CODE)) rows.filter { it.zipNo == query } else rows
                     Result.Success(
                         AddressPage(
-                            items = response.results.juso.map { it.toDomain() },
+                            items = matches.map { it.toDomain() },
                             currentPage = page,
-                            totalCount = totalCount,
+                            totalCount = if (page == 1 && totalCount == rows.size) matches.size else totalCount,
                         ),
                     )
                 } else {
@@ -55,5 +58,6 @@ class JusoApiProvider
 
         private companion object {
             const val SUCCESS_CODE = "0"
+            val POSTAL_CODE = Regex("""[0-9]{5}""")
         }
     }
