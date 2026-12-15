@@ -29,22 +29,11 @@ class JusoApiProvider
         ): Result<AddressPage> =
             try {
                 val response = api.search(apiKey = apiKey, keyword = query, currentPage = page, countPerPage = pageSize)
-                val common = response.results.common
-                val errorCode = common.errorCode
-                val totalCount = common.totalCount.toIntOrNull() ?: 0
-                if (errorCode == SUCCESS_CODE) {
-                    // A numeric keyword can match a building name even when the postal code differs.
-                    val rows = response.results.juso
-                    val matches = if (query.matches(POSTAL_CODE)) rows.filter { it.zipNo == query } else rows
-                    Result.Success(
-                        AddressPage(
-                            items = matches.map { it.toDomain() },
-                            currentPage = page,
-                            totalCount = if (page == 1 && totalCount == rows.size) matches.size else totalCount,
-                        ),
-                    )
+                val results = response.results
+                if (results.common.errorCode == SUCCESS_CODE) {
+                    Result.Success(results.toPage(query, page))
                 } else {
-                    Result.Failure(AppError.ApiBadResponse(code = errorCode))
+                    Result.Failure(AppError.ApiBadResponse(code = results.common.errorCode))
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -55,6 +44,20 @@ class JusoApiProvider
                 Timber.e("Juso API unknown failure")
                 Result.Failure(AppError.Unknown(t))
             }
+
+        private fun JusoResults.toPage(
+            query: String,
+            page: Int,
+        ): AddressPage {
+            // A numeric keyword can match a building name even when the postal code differs.
+            val rows = if (query.matches(POSTAL_CODE)) juso.filter { it.zipNo == query } else juso
+            val total = common.totalCount.toIntOrNull() ?: 0
+            return AddressPage(
+                items = rows.map { it.toDomain() },
+                currentPage = page,
+                totalCount = if (page == 1 && total == juso.size) rows.size else total,
+            )
+        }
 
         private companion object {
             const val SUCCESS_CODE = "0"
