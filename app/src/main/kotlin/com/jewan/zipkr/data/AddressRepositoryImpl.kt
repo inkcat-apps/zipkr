@@ -30,16 +30,4 @@ class AddressRepositoryImpl
             } else {
                 koreanProvider.search(query, page, pageSize)
             }
-
-        /**
-         * 영문 흐름(Kakao chain) 분기 조건:
-         *   1. 한글 char가 한 char도 없어야 한다.
-         *   2. 영문 letter가 한 char라도 있어야 한다 (숫자 단독은 영문이 아님).
-         *
-         * 두 번째 조건은 5자리 우편번호 native 검색(v1.1f)과의 회귀를 막기 위해 필요하다 — "06236"은 영문 letter 없으므로
-         * 한글 흐름(행안부)으로 보내져 native zipcode 검색이 동작한다.
-         *
-         * 예: "Gangnam Station" → 영문 / "강남역" → 한글 / "Gangnam 강남" → 한글 / "06236" → 한글.
-         */
-        private fun String.isEnglishOnly(): Boolean = none { it in '가'..'힣' || it in 'ㄱ'..'ㆎ' } && any { it.isLetter() }
     }

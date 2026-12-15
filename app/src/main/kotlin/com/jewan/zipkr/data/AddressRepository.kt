@@ -12,3 +12,6 @@ interface AddressRepository {
         pageSize: Int,
     ): Result<AddressPage>
 }
+
+// 숫자만 입력한 우편번호와 한글이 섞인 검색어는 행안부로 보낸다.
+internal fun String.isEnglishOnly(): Boolean = none { it in '가'..'힣' || it in 'ㄱ'..'ㆎ' } && any { it.isLetter() }

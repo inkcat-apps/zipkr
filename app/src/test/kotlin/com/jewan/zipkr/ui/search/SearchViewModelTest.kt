@@ -360,6 +360,43 @@ class SearchViewModelTest {
     // ------------------------------------------------------------------ 시·도 칩 케이스
 
     @Test
+    fun `영문 검색은 원문으로 요청하고 선택한 지역의 주소만 표시한다`() =
+        runTest {
+            val query = "Gangnam Finance Center"
+            val seoul = testAddress("06236", "서울특별시 강남구 테헤란로 152", "", "").copy(sido = "서울특별시")
+            val busan = testAddress("48939", "부산광역시 중구 중앙대로", "", "")
+            coEvery { repository.search(query, 1, 50) } returns Result.Success(AddressPage(listOf(seoul, busan), 1, 2))
+
+            viewModel.onQueryChange(query)
+            viewModel.onSidoChange(Sido.SEOUL)
+            assertThat((viewModel.uiState.value.phase as SearchUiState.Phase.Success).results).containsExactly(seoul)
+            viewModel.onSidoChange(Sido.BUSAN)
+            assertThat((viewModel.uiState.value.phase as SearchUiState.Phase.Success).results).containsExactly(busan)
+            viewModel.onSidoChange(Sido.JEJU)
+            assertThat(viewModel.uiState.value.phase).isEqualTo(SearchUiState.Phase.Empty)
+            viewModel.onSidoChange(null)
+            val all = viewModel.uiState.value.phase as SearchUiState.Phase.Success
+            assertThat(all.results).containsExactly(seoul, busan)
+        }
+
+    @Test
+    fun `영문 검색에서 한 번에 받은 51건을 스크롤해도 다시 요청하지 않는다`() =
+        runTest {
+            val items = (1..51).map { testAddress("06236", "도로명 $it", "", "") }
+            coEvery { repository.search("Station", any(), 50) } returns
+                Result.Success(AddressPage(items, 1, items.size))
+
+            viewModel.onQueryChange("Station")
+            viewModel.searchNow()
+            viewModel.loadMore()
+
+            val phase = viewModel.uiState.value.phase as SearchUiState.Phase.Success
+            assertThat(phase.results).isEqualTo(items)
+            assertThat(phase.hasNext).isFalse()
+            coVerify(exactly = 1) { repository.search("Station", any(), 50) }
+        }
+
+    @Test
     fun `시도 선택 시 query 앞에 apiPrefix가 붙어 호출된다`() =
         runTest {
             // 사용자 입력은 "테헤란로"이지만 서울 칩 선택 시 effective query는 "서울특별시 테헤란로"여야 한다.

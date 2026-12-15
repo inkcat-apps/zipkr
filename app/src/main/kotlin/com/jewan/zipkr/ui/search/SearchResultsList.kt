@@ -10,9 +10,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -26,6 +23,7 @@ import com.jewan.zipkr.R
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.ui.components.AddressResultCard
 import com.jewan.zipkr.ui.components.CopyField
+import com.jewan.zipkr.ui.components.ErrorView
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
 
 // 리스트 끝에서 이 숫자만큼 앞서 다음 page를 미리 fetch해 UX를 부드럽게 한다.
@@ -61,7 +59,13 @@ internal fun SearchResultsList(
         if (phase.isLoadingMore) {
             item { LoadMoreSpinner() }
         } else if (phase.loadMoreError != null) {
-            item { LoadMoreRetry(onClick = onLoadMore) }
+            item {
+                ErrorView(
+                    message = stringResource(errorMessageRes(phase.loadMoreError)),
+                    onRetry = onLoadMore.takeIf { phase.loadMoreError.canRetry },
+                    retryLabel = stringResource(R.string.load_more_retry),
+                )
+            }
         }
     }
 
@@ -75,20 +79,6 @@ private fun LoadMoreSpinner() {
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
-    }
-}
-
-@Composable
-private fun LoadMoreRetry(onClick: () -> Unit) {
-    // page 2+ 실패는 누적 results를 유지한 채 마지막 행에만 작은 에러+재시도를 표시한다.
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(ZipkrSpacing.md),
-    ) {
-        Text(
-            text = stringResource(R.string.load_more_retry),
-            color = MaterialTheme.colorScheme.error,
-        )
     }
 }
 

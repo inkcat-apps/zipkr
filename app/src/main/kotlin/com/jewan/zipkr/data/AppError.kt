@@ -12,6 +12,9 @@ package com.jewan.zipkr.data
 sealed class AppError {
     abstract val cause: Throwable?
 
+    val canRetry: Boolean
+        get() = this !is ApiBadResponse || !requiresCorrection
+
     class Network(
         override val cause: Throwable? = null,
     ) : AppError() {
@@ -37,6 +40,16 @@ sealed class AppError {
         val isQueryTooShort: Boolean get() = code == QUERY_TOO_SHORT_CODE // E0008 (한 글자 미만)
         val isNumericOnly: Boolean get() = code == NUMERIC_ONLY_CODE // E0009 (숫자만 입력)
         val isInvalidQuery: Boolean get() = code in INVALID_QUERY_CODES // E0010/E0013
+
+        internal val requiresCorrection: Boolean
+            get() =
+                isAuthError ||
+                    isPathError ||
+                    isEmpty ||
+                    isQueryTooBroad ||
+                    isQueryTooShort ||
+                    isNumericOnly ||
+                    isInvalidQuery
 
         companion object {
             // 행안부 도로명주소 API errorCode 명세이다.
