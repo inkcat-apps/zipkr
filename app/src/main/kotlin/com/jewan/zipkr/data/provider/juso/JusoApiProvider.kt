@@ -5,6 +5,7 @@ import com.jewan.zipkr.data.AppError
 import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.provider.AddressProvider
 import com.jewan.zipkr.di.DiQualifiers
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
@@ -27,17 +28,10 @@ class JusoApiProvider
             pageSize: Int,
         ): Result<AddressPage> =
             try {
-                Timber.d("Juso API request: query=%s page=%d size=%d", query, page, pageSize)
                 val response = api.search(apiKey = apiKey, keyword = query, currentPage = page, countPerPage = pageSize)
                 val common = response.results.common
                 val errorCode = common.errorCode
                 val totalCount = common.totalCount.toIntOrNull() ?: 0
-                Timber.d(
-                    "Juso API response: code=%s msg=%s total=%d",
-                    errorCode,
-                    common.errorMessage,
-                    totalCount,
-                )
                 if (errorCode == SUCCESS_CODE) {
                     Result.Success(
                         AddressPage(
@@ -47,14 +41,15 @@ class JusoApiProvider
                         ),
                     )
                 } else {
-                    // 원문 errorMessage는 도메인 타입에 담지 않는다 (헌법 §1.9). Timber 디버그 로그까지만 남는다.
                     Result.Failure(AppError.ApiBadResponse(code = errorCode))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (io: IOException) {
-                Timber.w(io, "Juso API network failure: query=%s page=%d", query, page)
+                Timber.w("Juso API network failure")
                 Result.Failure(AppError.Network(io))
-            } catch (t: Throwable) {
-                Timber.e(t, "Juso API unknown failure: query=%s page=%d", query, page)
+            } catch (t: Exception) {
+                Timber.e("Juso API unknown failure")
                 Result.Failure(AppError.Unknown(t))
             }
 

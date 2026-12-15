@@ -8,6 +8,8 @@ import com.jewan.zipkr.data.CoordinateRepository
 import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.SearchHistoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,15 +36,21 @@ class DetailViewModel
         private val _coordinate = MutableStateFlow<CoordinatePhase>(CoordinatePhase.Loading)
         val coordinate: StateFlow<CoordinatePhase> = _coordinate.asStateFlow()
 
+        private var coordinateJob: Job? = null
+
         fun fetchCoordinate(roadAddress: String) {
+            coordinateJob?.cancel()
             _coordinate.value = CoordinatePhase.Loading
-            viewModelScope.launch {
-                _coordinate.value =
-                    when (val result = coordinateRepository.fetchCoordinate(roadAddress)) {
-                        is Result.Success -> CoordinatePhase.Success(result.value)
-                        is Result.Failure -> CoordinatePhase.Failure(result.error)
-                    }
-            }
+            coordinateJob =
+                viewModelScope.launch {
+                    val result = coordinateRepository.fetchCoordinate(roadAddress)
+                    ensureActive()
+                    _coordinate.value =
+                        when (result) {
+                            is Result.Success -> CoordinatePhase.Success(result.value)
+                            is Result.Failure -> CoordinatePhase.Failure(result.error)
+                        }
+                }
         }
 
         /**

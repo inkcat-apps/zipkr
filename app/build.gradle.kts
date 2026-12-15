@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
     id("kotlin-parcelize")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -12,6 +13,14 @@ plugins {
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
 }
+
+val localProps =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+val admobAppId = localProps.getProperty("admob.app.id", "")
+val admobBannerUnitId = localProps.getProperty("admob.banner.unit.id", "")
 
 android {
     namespace = "com.jewan.zipkr"
@@ -46,23 +55,12 @@ android {
         applicationId = releaseApplicationId
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 5
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
-        // 외부 키/ID는 모두 한 곳(defaultConfig)에서 default를 잡고, release만 Phase 7에서 override한다.
-        // - JUSO_API_KEY: local.properties → Properties 객체 → BuildConfig 주입 (헌법 §9 시크릿 관리).
-        // - ADMOB_*: Google 공식 테스트 ID를 default. release는 Phase 7에서 local.properties로
-        //   BuildConfig·manifestPlaceholders를 동시에 override (실 ID 주입).
-        // 테스트 ID 출처: https://developers.google.com/admob/android/test-ads
-        // (자기 실 ID로 본인 클릭 시 AdMob 계정 정지 → 디버그·검증은 무조건 테스트 ID.)
-        val localProps =
-            Properties().apply {
-                val file = rootProject.file("local.properties")
-                if (file.exists()) load(file.inputStream())
-            }
         val jusoKey = localProps.getProperty("juso.api.key", "")
         buildConfigField("String", "JUSO_API_KEY", "\"$jusoKey\"")
 
@@ -75,16 +73,23 @@ android {
         if (kakaoRestKey.isBlank() || kakaoJsKey.isBlank()) {
             println("⚠ kakao.rest.api.key / kakao.js.api.key가 local.properties에 없다. 상세 시트 지도가 동작하지 않는다.")
         }
-        buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-3940256099942544~3347511713\"")
-        buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
-        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        buildConfigField("Boolean", "SHOW_ADS", "true")
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            // BuildConfig·manifestPlaceholders 모두 defaultConfig의 테스트 ID를 그대로 사용한다.
+            val showAds =
+                providers
+                    .gradleProperty("zipkr.showAds")
+                    .orElse("true")
+                    .get()
+                    .toBoolean()
+            buildConfigField("Boolean", "SHOW_ADS", showAds.toString())
+            // Google sample app and anchored adaptive banner, including on developer devices.
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
         }
         release {
             isMinifyEnabled = true
@@ -95,22 +100,8 @@ android {
             )
             signingConfig = signingConfigs.getByName("release")
 
-            // 실 AdMob ID 주입 — local.properties에 admob.app.id / admob.banner.unit.id 있으면 override.
-            // 없으면 defaultConfig의 Google 공식 테스트 ID로 release가 빌드된다 (출시 전 반드시 채워야 함).
-            val localProps =
-                Properties().apply {
-                    val file = rootProject.file("local.properties")
-                    if (file.exists()) load(file.inputStream())
-                }
-            val admobAppId = localProps.getProperty("admob.app.id", "")
-            val admobBannerUnitId = localProps.getProperty("admob.banner.unit.id", "")
-            if (admobAppId.isNotBlank() && admobBannerUnitId.isNotBlank()) {
-                buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
-                buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobBannerUnitId\"")
-                manifestPlaceholders["admobAppId"] = admobAppId
-            } else {
-                println("⚠ admob 실 ID가 local.properties에 없다 — release는 테스트 ID로 빌드된다 (출시 전 반드시 채워야 함).")
-            }
+            manifestPlaceholders["admobAppId"] = admobAppId
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobBannerUnitId\"")
         }
     }
 
@@ -125,21 +116,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 
     buildFeatures {
         compose = true
         buildConfig = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion =
-            libs.versions.compose.compiler
-                .get()
-    }
 
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 dependencies {
@@ -173,7 +162,6 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
 
     // Image
@@ -208,6 +196,18 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
+// Keep debug and IDE sync usable without local release IDs.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        val publisher = admobAppId.substringBefore('~')
+        check(
+            admobAppId.matches(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}")) &&
+                publisher != "ca-app-pub-3940256099942544" &&
+                admobBannerUnitId.matches(Regex("$publisher/[0-9]{10}")),
+        ) { "Release requires matching non-test admob.app.id and admob.banner.unit.id in local.properties" }
+    }
+}
+
 detekt {
     config.setFrom(files("$rootDir/detekt.yml"))
     buildUponDefaultConfig = true
@@ -221,4 +221,15 @@ ktlint {
     reporters {
         reporter(org.jlleitschuh.gradle.ktlint.reporter.ReporterType.HTML)
     }
+}
+
+// ErrorStringsDistinctTest 는 strings.xml 을 런타임에 직접 읽는다. Gradle 은 그 파일을
+// 테스트 입력으로 알지 못해, 리소스만 고치면 테스트를 UP-TO-DATE 로 건너뛴다.
+// 실제로 2026-08-07 검증 중 중복을 주입해도 BUILD SUCCESSFUL 이 나왔다 (--rerun-tasks 로만 잡힘).
+// 입력을 명시해 리소스 변경 시 반드시 재실행되게 한다.
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(fileTree("src/main/res") { include("**/strings.xml") })
+        .withPropertyName("stringResources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

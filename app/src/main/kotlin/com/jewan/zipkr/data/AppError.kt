@@ -23,7 +23,6 @@ sealed class AppError {
      *
      * code 분류 상수는 UI/재시도 전략 분기를 위해 노출한다.
      * 외부 API 원문 메시지는 본 타입에 담지 않는다 — UI에서 실수로 노출되는 경로 차단(헌법 §1.9).
-     * 디버깅용 원문은 Provider 단의 Timber 로그에서만 확인한다.
      */
     data class ApiBadResponse(
         val code: String,

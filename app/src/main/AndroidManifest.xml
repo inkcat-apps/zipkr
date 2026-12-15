@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Do not inherit advertising ID permissions from SDK manifests. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+
     <application
         android:name=".ZipkrApp"
         android:allowBackup="false"
@@ -17,17 +21,17 @@
         android:theme="@style/Theme.Zipkr">
 
         <!-- AdMob App ID는 build.gradle.kts의 manifestPlaceholders["admobAppId"]에서 주입한다.
-             debug = Google 공식 테스트 ID, release = Phase 7에서 local.properties로 실 ID 주입. -->
+             debug = Google 공식 테스트 ID, release = local.properties의 Play 연결 앱 ID. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
 
-        <!-- AdMob과 Firebase Analytics가 둘 다 AD_SERVICES_CONFIG를 선언해 충돌한다.
-             AdMob 쪽 gma_ad_services_config가 광고 식별자 정책을 포함하므로 이걸 우선한다. -->
-        <property
-            android:name="android.adservices.AD_SERVICES_CONFIG"
-            android:resource="@xml/gma_ad_services_config"
-            tools:replace="android:resource" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
