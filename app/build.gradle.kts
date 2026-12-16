@@ -86,9 +86,9 @@ android {
             val showAds = !screenshots && (providers.gradleProperty("zipkr.showAds").orNull ?: "true").toBoolean()
             buildConfigField("Boolean", "STORE_SCREENSHOTS", screenshots.toString())
             buildConfigField("Boolean", "SHOW_ADS", showAds.toString())
-            // Google sample app and anchored adaptive banner, including on developer devices.
+            // Google sample app and fixed-size banner, including on developer devices.
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
-            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
         }
         release {
             isMinifyEnabled = true
