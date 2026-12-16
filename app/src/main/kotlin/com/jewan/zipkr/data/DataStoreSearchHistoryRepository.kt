@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,73 +47,15 @@ class DataStoreSearchHistoryRepository
             }
         }
 
-        override suspend fun removeFavorite(address: Address) {
-            editList(KEY_FAVORITES) { current -> current.filterNot { it.stableKey == address.stableKey } }
-        }
+        override suspend fun removeRecent(address: Address) = removeFromList(KEY_RECENT, address)
 
-        override fun observeSavedFavorites(): Flow<List<SavedFavorite>> =
-            dataStore.data.map { prefs ->
-                prefs
-                    .readRows(KEY_FAVORITES)
-                    .orEmpty()
-                    .mapNotNull { it.savedFavoriteOrNull() }
-                    .distinctBy { it.address.stableKey }
-            }
+        override suspend fun removeFavorite(address: Address) = removeFromList(KEY_FAVORITES, address)
 
-        private fun JsonElement.savedFavoriteOrNull(): SavedFavorite? {
-            val address = addressOrNull() ?: return null
-            val name = (this as? JsonObject)?.get(NICKNAME) as? JsonPrimitive
-            return SavedFavorite(address, name?.takeIf { it.isString }?.content.orEmpty())
-        }
-
-        override suspend fun renameFavorite(
+        private suspend fun removeFromList(
+            key: Preferences.Key<String>,
             address: Address,
-            nickname: String,
         ) {
-            val name = nickname.trim()
-            dataStore.edit { prefs ->
-                val rows = prefs.readRows(KEY_FAVORITES) ?: return@edit
-                val updated =
-                    rows.map { row ->
-                        if (row !is JsonObject || row.addressOrNull()?.stableKey != address.stableKey) return@map row
-                        if (name.isEmpty()) {
-                            JsonObject(row - NICKNAME)
-                        } else {
-                            JsonObject(row + (NICKNAME to JsonPrimitive(name)))
-                        }
-                    }
-                if (rows != updated) prefs[KEY_FAVORITES] = JsonArray(updated).toString()
-            }
-        }
-
-        override suspend fun removeRecent(address: Address): (suspend () -> Boolean)? {
-            var undo: (suspend () -> Boolean)? = null
-            dataStore.edit { prefs ->
-                val rows = prefs.readRows(KEY_RECENT) ?: return@edit
-                val index = rows.indexOfFirst { it.addressOrNull()?.stableKey == address.stableKey }
-                if (index < 0) return@edit
-                val kept = rows.filterNot { it.addressOrNull()?.stableKey == address.stableKey }
-                prefs[KEY_RECENT] = JsonArray(kept).toString()
-                undo = { restoreRecent(address, rows[index], index) }
-            }
-            return undo
-        }
-
-        private suspend fun restoreRecent(
-            address: Address,
-            row: JsonElement,
-            index: Int,
-        ): Boolean {
-            // Merge into the latest list without replacing newer visits or dropping unknown fields.
-            val result =
-                dataStore.edit { prefs ->
-                    val rows = prefs.readRows(KEY_RECENT) ?: return@edit
-                    val current = rows.mapNotNull { it.addressOrNull() }
-                    if (current.size >= RECENT_LIMIT || current.any { it.stableKey == address.stableKey }) return@edit
-                    val restored = rows.toMutableList().apply { add(index.coerceAtMost(size), row) }
-                    prefs[KEY_RECENT] = JsonArray(restored).toString()
-                }
-            return result.readRows(KEY_RECENT).orEmpty().any { it.addressOrNull()?.stableKey == address.stableKey }
+            editList(key) { current -> current.filterNot { it.stableKey == address.stableKey } }
         }
 
         private suspend fun editList(
@@ -157,7 +97,6 @@ class DataStoreSearchHistoryRepository
             }
 
         private companion object {
-            const val NICKNAME = "favoriteNickname"
             val KEY_RECENT = stringPreferencesKey("recent_addresses_json")
             val KEY_FAVORITES = stringPreferencesKey("favorite_addresses_json")
         }

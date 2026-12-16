@@ -2,12 +2,6 @@ package com.jewan.zipkr.data
 
 import kotlinx.coroutines.flow.Flow
 
-// Keep names private to favorites, never in shared or recent addresses.
-data class SavedFavorite(
-    val address: Address,
-    val nickname: String = "",
-)
-
 /**
  * 검색 히스토리(최근 본 주소)와 즐겨찾기 영속 인터페이스이다.
  *
@@ -30,15 +24,8 @@ interface SearchHistoryRepository {
     /** 즐겨찾기 토글. 이미 즐겨찾기면 제거, 없으면 추가한다. */
     suspend fun toggleFavorite(address: Address)
 
-    fun observeSavedFavorites(): Flow<List<SavedFavorite>>
-
-    suspend fun renameFavorite(
-        address: Address,
-        nickname: String,
-    )
-
-    /** Returns an undo operation only when a matching recent address was removed. */
-    suspend fun removeRecent(address: Address): (suspend () -> Boolean)?
+    /** 최근 본 주소에서 한 건을 삭제한다. */
+    suspend fun removeRecent(address: Address)
 
     suspend fun removeFavorite(address: Address)
 

@@ -53,7 +53,6 @@ import com.jewan.zipkr.ads.AdBanner
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.ApiErrorKind
 import com.jewan.zipkr.data.AppError
-import com.jewan.zipkr.data.SavedFavorite
 import com.jewan.zipkr.data.isPostalCode
 import com.jewan.zipkr.ui.components.EmptyState
 import com.jewan.zipkr.ui.components.ErrorView
@@ -160,7 +159,7 @@ private fun SearchOverlays(
 @Composable
 private fun SearchScreenContent(
     state: SearchUiState,
-    favorites: List<SavedFavorite>,
+    favorites: List<Address>,
     recent: List<Address>,
     callbacks: SearchCallbacks,
     contentPadding: PaddingValues,
@@ -360,7 +359,7 @@ private data class SearchCallbacks(
 @Composable
 private fun SearchBody(
     state: SearchUiState,
-    favorites: List<SavedFavorite>,
+    favorites: List<Address>,
     recent: List<Address>,
     callbacks: SearchCallbacks,
 ) {

@@ -147,7 +147,6 @@ private fun ZipRow(
                 )
             }
         }
-        ShareAddressButton(address)
         if (onFavoriteToggle != null) {
             FavoriteToggle(isFavorite = isFavorite, onToggle = onFavoriteToggle, brand = brand)
         }

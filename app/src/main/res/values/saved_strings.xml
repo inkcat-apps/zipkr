@@ -1,11 +1,5 @@
 <resources>
     <string name="saved_remove_recent">최근 본 주소에서 삭제</string>
-    <string name="saved_recent_removed">최근 본 주소에서 삭제했어요</string>
-    <string name="saved_undo">실행 취소</string>
     <string name="saved_change_failed">변경 사항을 저장하지 못했어요</string>
-    <string name="saved_nickname">즐겨찾기 별명</string>
-    <string name="saved_clear_hint">비워 두고 저장하면 별명이 지워져요</string>
-    <string name="saved_save">저장</string>
-    <string name="saved_cancel">취소</string>
     <string name="saved_copy_postal">우편번호 %1$s 복사</string>
 </resources>

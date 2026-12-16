@@ -8,7 +8,6 @@ import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AddressPage
 import com.jewan.zipkr.data.AddressRepository
 import com.jewan.zipkr.data.Result
-import com.jewan.zipkr.data.SavedFavorite
 import com.jewan.zipkr.data.SearchHistoryRepository
 import com.jewan.zipkr.data.Sido
 import com.jewan.zipkr.data.isPostalCode
@@ -46,9 +45,9 @@ class SearchViewModel
          * EmptyState 영역에서 노출되는 즐겨찾기·최근 칩 행이다.
          * stateIn으로 hot stream화해 Composable이 중복 collect해도 1번만 dataStore를 읽는다.
          */
-        val favorites: StateFlow<List<SavedFavorite>> =
+        val favorites: StateFlow<List<Address>> =
             historyRepository
-                .observeSavedFavorites()
+                .observeFavorites()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
         val recent: StateFlow<List<Address>> =
@@ -86,11 +85,6 @@ class SearchViewModel
         }
 
         suspend fun removeRecent(address: Address) = historyRepository.removeRecent(address)
-
-        suspend fun renameFavorite(
-            address: Address,
-            nickname: String,
-        ) = historyRepository.renameFavorite(address, nickname)
 
         fun trackCopyPostalCode() {
             analyticsTracker.trackCopyPostalCode()

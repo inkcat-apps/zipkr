@@ -67,65 +67,21 @@ class DataStoreSearchHistoryRepositoryTest {
         }
 
     @Test
-    fun `별명은 즐겨찾기에만 저장하고 비우거나 해제하면 지워진다`() =
+    fun `이전 준비본의 별명이 있어도 주소만 표시하고 원본 필드는 유지한다`() =
         runTest {
             val store = createStore(backgroundScope)
             val repository = DataStoreSearchHistoryRepository(store)
-            val extended = encoded.replaceFirst("{", """{"future":true,""")
-            store.edit { it[favorites] = "[$extended,$incomplete]" }
+            val legacy = encoded.replaceFirst("{", """{"favoriteNickname":"테스트",""")
+            store.edit { it[favorites] = "[$legacy]" }
 
-            assertThat(repository.observeSavedFavorites().first()).containsExactly(SavedFavorite(first))
-            repository.renameFavorite(first, "  이름표  ")
+            assertThat(repository.observeFavorites().first()).containsExactly(first)
             repository.toggleFavorite(second)
-            assertThat(repository.observeSavedFavorites().first())
-                .containsExactly(SavedFavorite(first, "이름표"), SavedFavorite(second))
-                .inOrder()
-            repository.addRecent(repository.observeFavorites().first().first())
-            assertThat(store.data.first()[recent]).doesNotContain("이름표")
-            repository.toggleFavorite(second)
-            repository.renameFavorite(first, "  ")
-            assertThat(store.data.first()[favorites]).isEqualTo("[$extended,$incomplete]")
-
-            repository.renameFavorite(first, "테스트")
-            repository.toggleFavorite(first)
-            repository.renameFavorite(first, "이전 이름")
-            assertThat(store.data.first()[favorites]).isEqualTo("[$incomplete]")
-            repository.toggleFavorite(first)
-            assertThat(repository.observeSavedFavorites().first()).containsExactly(SavedFavorite(first))
-        }
-
-    @Test
-    fun `최근 본 주소 삭제 취소 시 원래 순서와 알 수 없는 필드를 보존한다`() =
-        runTest {
-            val store = createStore(backgroundScope)
-            val repository = DataStoreSearchHistoryRepository(store)
-            val extended = encoded.replaceFirst("{", """{"future":true,""")
-            store.edit { it[recent] = "[$extended,$incomplete]" }
-            repository.addRecent(second)
-            val before = store.data.first()
-            val restore = checkNotNull(repository.removeRecent(first))
-            assertThat(repository.observeRecent().first()).containsExactly(second)
-            assertThat(repository.removeRecent(first)).isNull()
-            assertThat(restore()).isTrue()
-            assertThat(store.data.first()).isEqualTo(before)
-        }
-
-    @Test
-    fun `삭제 취소는 새로 본 주소를 덮어쓰거나 목록 한도를 넘지 않는다`() =
-        runTest {
-            val repository = DataStoreSearchHistoryRepository(createStore(backgroundScope))
             repository.addRecent(first)
-            val restore = checkNotNull(repository.removeRecent(first))
-            val updated = first.copy(jibunAddress = "새 주소")
-            repository.addRecent(updated)
-            assertThat(restore()).isTrue()
-            assertThat(repository.observeRecent().first()).containsExactly(updated)
-
-            val restoreWhenFull = checkNotNull(repository.removeRecent(updated))
-            val latest = (1..RECENT_LIMIT).map { first.copy(roadAddress = "테스트길 $it") }
-            latest.forEach { repository.addRecent(it) }
-            assertThat(restoreWhenFull()).isFalse()
-            assertThat(repository.observeRecent().first()).containsExactlyElementsIn(latest.reversed()).inOrder()
+            repository.addRecent(second)
+            repository.removeRecent(second)
+            assertThat(store.data.first()[favorites]).contains(legacy)
+            assertThat(repository.observeRecent().first()).containsExactly(first)
+            assertThat(store.data.first()[recent]).doesNotContain("favoriteNickname")
         }
 
     @Test
@@ -143,8 +99,7 @@ class DataStoreSearchHistoryRepositoryTest {
             repository.toggleFavorite(second)
             repository.addRecent(second)
             repository.removeFavorite(first)
-            repository.renameFavorite(first, "이름표")
-            assertThat(repository.removeRecent(first)).isNull()
+            repository.removeRecent(first)
             assertThat(store.data.first()).isEqualTo(original)
         }
 }

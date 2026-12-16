@@ -1,11 +1,5 @@
 <resources>
     <string name="saved_remove_recent">Remove from recent addresses</string>
-    <string name="saved_recent_removed">Removed from recent addresses</string>
-    <string name="saved_undo">Undo</string>
     <string name="saved_change_failed">Could not save changes</string>
-    <string name="saved_nickname">Favorite nickname</string>
-    <string name="saved_clear_hint">Leave blank and save to remove the nickname</string>
-    <string name="saved_save">Save</string>
-    <string name="saved_cancel">Cancel</string>
     <string name="saved_copy_postal">Copy postal code %1$s</string>
 </resources>

@@ -1,7 +1,5 @@
 <resources>
     <string name="detail_close">주소 상세 닫기</string>
-    <string name="detail_share">우편번호와 도로명주소 공유</string>
-    <string name="detail_share_failed">공유 화면을 열 수 없어요</string>
     <string name="detail_copy_combined">우편번호 + 도로명 복사</string>
     <string name="detail_copy_international">해외 배송용 복사</string>
 </resources>
