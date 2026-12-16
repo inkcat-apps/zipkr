@@ -1,6 +1,7 @@
 package com.jewan.zipkr
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +19,10 @@ class MainActivity : ComponentActivity() {
         // Splash Screen API는 super.onCreate 전에 install해야 system splash가 본 launch theme로 정확히 그려진다.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Let the search field restore the IME after focus, without a second system restore.
+        if (savedInstanceState != null) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        }
         enableEdgeToEdge()
         if (BuildConfig.STORE_SCREENSHOTS) {
             hideSystemBarsForStoreScreenshots()
