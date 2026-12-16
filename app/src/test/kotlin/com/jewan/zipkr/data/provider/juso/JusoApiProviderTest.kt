@@ -33,6 +33,19 @@ class JusoApiProviderTest {
         }
 
     @Test
+    fun `공백이 있어도 우편번호를 다섯 자리로 요청하고 다른 번호를 제외한다`() =
+        runTest {
+            val exact = JusoAddressDto("가상로 1", "가상동", "Test", "04524")
+            val rows = listOf(exact, exact.copy(zipNo = "11111"))
+            coEvery { api.search(apiKey, "04524", 1, 50) } returns
+                JusoSearchResponse(JusoResults(JusoCommon("0", "정상", "2"), rows))
+
+            val result = provider.search(" 04524 ", 1, 50) as Result.Success
+
+            assertThat(result.value.items).containsExactly(exact.toDomain())
+        }
+
+    @Test
     fun `첫 50건이 모두 다른 우편번호이면 일치하는 다음 페이지까지만 읽는다`() =
         runTest {
             val wrong = JusoAddressDto("가상로 1", "가상동 1", "Test", "11111")

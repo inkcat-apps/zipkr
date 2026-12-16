@@ -1,5 +1,7 @@
 package com.jewan.zipkr.ui.components
 
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -18,11 +20,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jewan.zipkr.R
+import com.jewan.zipkr.data.Address
+import com.jewan.zipkr.util.copyToClipboard
+import com.jewan.zipkr.util.lightHaptic
 
 // CopyBar segment 시각 토큰 — 듀얼 강조 (우편 1.4 · 도로명 1.4 · 지번 1 · 영문 1).
 // 우편번호와 도로명주소가 양대 use case라 둘 다 시각 위계 위에 둔다.
@@ -44,11 +51,29 @@ private val SEGMENT_DIVIDER_WIDTH = 1.dp
  */
 @Composable
 internal fun CopyBar(
-    onCopyZip: () -> Unit,
-    onCopyRoad: () -> Unit,
-    onCopyJibun: () -> Unit,
-    onCopyEnglish: () -> Unit,
+    address: Address,
+    onCopyPostalCode: () -> Unit,
+    onCopied: (CopyField) -> Unit,
 ) {
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    fun copy(
+        field: CopyField,
+        labelId: Int,
+        text: String,
+    ) {
+        val label = context.getString(labelId)
+        context.copyToClipboard(label, text)
+        view.lightHaptic()
+        // Android 13부터 시스템이 복사를 직접 안내한다.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context, context.getString(R.string.copy_toast, label), Toast.LENGTH_SHORT).show()
+        }
+        if (field == CopyField.Zip) onCopyPostalCode()
+        onCopied(field)
+    }
+
     Row(
         modifier =
             Modifier
@@ -59,24 +84,24 @@ internal fun CopyBar(
         // 3단 plain — 보조 use case.
         SecondarySegment(
             label = stringResource(R.string.copy_english_short),
-            onClick = onCopyEnglish,
+            onClick = { copy(CopyField.English, R.string.copy_english_label, address.englishAddress) },
             modifier = Modifier.weight(SECONDARY_SEGMENT_WEIGHT),
         )
         SegmentDivider()
         SecondarySegment(
             label = stringResource(R.string.copy_jibun_short),
-            onClick = onCopyJibun,
+            onClick = { copy(CopyField.Jibun, R.string.copy_jibun_label, address.jibunAddress) },
             modifier = Modifier.weight(SECONDARY_SEGMENT_WEIGHT),
         )
         SegmentDivider()
         // 2단 brand tint — UC 2·3·4 (카톡 공유 / 공식 문서 / 택배).
         RoadSegment(
-            onClick = onCopyRoad,
+            onClick = { copy(CopyField.Road, R.string.copy_road_label, address.roadAddress) },
             modifier = Modifier.weight(ROAD_SEGMENT_WEIGHT),
         )
         // 1단 primary filled — UC 1·4 trigger. 도로명·우편 사이 divider 없음 — 톤 차별이 separator.
         ZipSegment(
-            onClick = onCopyZip,
+            onClick = { copy(CopyField.Zip, R.string.copy_zip_label, address.zipCode) },
             modifier = Modifier.weight(ZIP_SEGMENT_WEIGHT),
         )
     }

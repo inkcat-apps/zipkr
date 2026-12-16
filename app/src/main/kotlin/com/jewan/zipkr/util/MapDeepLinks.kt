@@ -26,11 +26,12 @@ fun kakaoMapDeepLink(
 fun naverMapDeepLink(
     coord: Coordinate?,
     name: String,
+    packageName: String,
 ): String =
     if (coord != null) {
-        "nmap://place?lat=${coord.latitude}&lng=${coord.longitude}&name=${encode(name)}"
+        "nmap://place?lat=${coord.latitude}&lng=${coord.longitude}&name=${encode(name)}&appname=$packageName"
     } else {
-        "nmap://search?query=${encode(name)}"
+        "nmap://search?query=${encode(name)}&appname=$packageName"
     }
 
 fun kakaoMapWebFallback(address: String): String = "https://map.kakao.com/?q=${encode(address)}"

@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.jewan.zipkr.R
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.ui.components.AddressResultCard
-import com.jewan.zipkr.ui.components.CopyField
 import com.jewan.zipkr.ui.components.ErrorView
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
 
@@ -38,7 +37,7 @@ private const val PREFETCH_THRESHOLD = 5
 internal fun SearchResultsList(
     phase: SearchUiState.Phase.Success,
     query: String,
-    onCopyAddress: (field: CopyField, label: String, text: String) -> Unit,
+    onCopyPostalCode: () -> Unit,
     onCardClick: (Address) -> Unit,
     onLoadMore: () -> Unit,
 ) {
@@ -53,7 +52,7 @@ internal fun SearchResultsList(
                 address = address,
                 query = query,
                 onCardClick = { onCardClick(address) },
-                onCopyAddress = onCopyAddress,
+                onCopyPostalCode = onCopyPostalCode,
             )
         }
         if (phase.isLoadingMore) {

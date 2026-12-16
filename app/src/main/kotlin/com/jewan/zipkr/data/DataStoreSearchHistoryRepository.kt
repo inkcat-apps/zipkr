@@ -7,18 +7,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jewan.zipkr.data.SearchHistoryRepository.Companion.RECENT_LIMIT
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * DataStore Preferences 기반 [SearchHistoryRepository] 구현이다.
- *
- * - 두 list를 각각 JSON 직렬화한 String으로 저장한다 (Room 도입 없이도 충분히 가벼운 구조).
- * - JSON 파싱 실패 시(예: 모델 구조 변경) 빈 list로 graceful degradation — 사용자 경험을 막지 않는다.
- */
 @Singleton
 class DataStoreSearchHistoryRepository
     @Inject
@@ -26,33 +20,30 @@ class DataStoreSearchHistoryRepository
         private val dataStore: DataStore<Preferences>,
     ) : SearchHistoryRepository {
         private val json = Json { ignoreUnknownKeys = true }
-        private val listSerializer = ListSerializer(Address.serializer())
 
-        override fun observeRecent(): Flow<List<Address>> = dataStore.data.map { it.readList(KEY_RECENT) }
+        override fun observeRecent(): Flow<List<Address>> = observeList(KEY_RECENT)
 
-        override fun observeFavorites(): Flow<List<Address>> = dataStore.data.map { it.readList(KEY_FAVORITES) }
+        override fun observeFavorites(): Flow<List<Address>> = observeList(KEY_FAVORITES)
+
+        private fun observeList(key: Preferences.Key<String>): Flow<List<Address>> =
+            dataStore.data.map { prefs ->
+                prefs
+                    .readRows(key)
+                    .orEmpty()
+                    .mapNotNull { it.addressOrNull() }
+                    .distinctBy { it.stableKey }
+            }
 
         override suspend fun addRecent(address: Address) {
-            dataStore.edit { prefs ->
-                val current = prefs.readList(KEY_RECENT)
-                // 이미 있으면 맨 앞으로 끌어올리고, 없으면 prepend. 항상 RECENT_LIMIT 이하로 잘라낸다.
-                val withoutDuplicate = current.filterNot { it.stableKey == address.stableKey }
-                val updated = (listOf(address) + withoutDuplicate).take(RECENT_LIMIT)
-                prefs[KEY_RECENT] = json.encodeToString(listSerializer, updated)
+            editList(KEY_RECENT) { current ->
+                (listOf(address) + current).distinctBy { it.stableKey }.take(RECENT_LIMIT)
             }
         }
 
         override suspend fun toggleFavorite(address: Address) {
-            dataStore.edit { prefs ->
-                val current = prefs.readList(KEY_FAVORITES)
-                val isFavorite = current.any { it.stableKey == address.stableKey }
-                val updated =
-                    if (isFavorite) {
-                        current.filterNot { it.stableKey == address.stableKey }
-                    } else {
-                        current + address
-                    }
-                prefs[KEY_FAVORITES] = json.encodeToString(listSerializer, updated)
+            editList(KEY_FAVORITES) { current ->
+                val remaining = current.filterNot { it.stableKey == address.stableKey }
+                if (remaining.size == current.size) current + address else remaining
             }
         }
 
@@ -64,21 +55,46 @@ class DataStoreSearchHistoryRepository
             key: Preferences.Key<String>,
             address: Address,
         ) {
+            editList(key) { current -> current.filterNot { it.stableKey == address.stableKey } }
+        }
+
+        private suspend fun editList(
+            key: Preferences.Key<String>,
+            update: (List<Address>) -> List<Address>,
+        ) {
             dataStore.edit { prefs ->
-                val updated = prefs.readList(key).filterNot { it.stableKey == address.stableKey }
-                prefs[key] = json.encodeToString(listSerializer, updated)
+                val rows = prefs.readRows(key) ?: return@edit
+                // Keep unknown fields and unreadable records when editing other addresses.
+                val originals = linkedMapOf<Address, JsonElement>()
+                val unreadable = mutableListOf<JsonElement>()
+                for (row in rows) {
+                    val address = row.addressOrNull()
+                    if (address == null) unreadable += row else originals[address] = row
+                }
+                val updated =
+                    update(originals.keys.toList()).map {
+                        originals[it] ?: json.encodeToJsonElement(Address.serializer(), it)
+                    }
+                prefs[key] = JsonArray(updated + unreadable).toString()
             }
         }
 
-        private fun Preferences.readList(key: Preferences.Key<String>): List<Address> {
+        // An absent key is an empty list. A broken array must never be replaced with one.
+        private fun Preferences.readRows(key: Preferences.Key<String>): List<JsonElement>? {
             val raw = this[key] ?: return emptyList()
             return try {
-                json.decodeFromString(listSerializer, raw)
-            } catch (_: SerializationException) {
-                // 모델 변경·손상 시 영구 차단 대신 빈 list로 회복한다.
-                emptyList()
+                json.parseToJsonElement(raw) as? JsonArray
+            } catch (_: IllegalArgumentException) {
+                null
             }
         }
+
+        private fun JsonElement.addressOrNull(): Address? =
+            try {
+                json.decodeFromJsonElement(Address.serializer(), this)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
 
         private companion object {
             val KEY_RECENT = stringPreferencesKey("recent_addresses_json")

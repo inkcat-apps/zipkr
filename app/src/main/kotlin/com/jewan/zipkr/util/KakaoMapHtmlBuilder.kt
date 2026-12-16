@@ -39,13 +39,21 @@ fun buildKakaoMapHtml(
       <script>
         kakao.maps.load(function() {
           var center = new kakao.maps.LatLng(${coord.latitude}, ${coord.longitude});
-          var map = new kakao.maps.Map(document.getElementById('map'), {
+          var container = document.getElementById('map');
+          // shortcut: Kakao tile paths use /tile/. Recheck if the SDK changes its image paths.
+          container.addEventListener('error', function(event) {
+            var image = event.target;
+            if (image.tagName === 'IMG' && image.src.includes('/tile/')) mapFailed();
+          }, true);
+          var map = new kakao.maps.Map(container, {
             center: center,
             level: $level
           });
           new kakao.maps.Marker({ position: center, map: map });
           map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
-          clearTimeout(mapTimer);
+          kakao.maps.event.addListener(map, 'tilesloaded', function() {
+            clearTimeout(mapTimer);
+          });
         });
       </script>
     </body>

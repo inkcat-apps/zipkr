@@ -3,7 +3,6 @@ package com.jewan.zipkr.ui.components
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -16,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import com.jewan.zipkr.R
 import com.jewan.zipkr.data.Coordinate
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
@@ -69,7 +69,7 @@ fun MapDeepLinkButtons(
             onClick = {
                 openOrFallback(
                     context = context,
-                    deepLink = naverMapDeepLink(coord, address),
+                    deepLink = naverMapDeepLink(coord, address, context.packageName),
                     webFallback = naverMapWebFallback(address),
                 )
             },
@@ -106,7 +106,7 @@ private fun openOrFallback(
 ) {
     val opened =
         openMapLinks(deepLink, webFallback) { url ->
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }
     if (!opened) Toast.makeText(context, R.string.map_load_failed, Toast.LENGTH_SHORT).show()
 }

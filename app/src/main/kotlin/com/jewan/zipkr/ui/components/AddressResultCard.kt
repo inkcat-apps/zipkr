@@ -23,14 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jewan.zipkr.R
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.ui.theme.ZipkrMono
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
@@ -62,22 +60,15 @@ private const val HIGHLIGHT_SCALE = 1.04f
  * 1. CardBody: 도로명·지번·우편번호 점보(monospace, brand red)·영문주소
  * 2. HorizontalDivider
  * 3. CopyBar: 4-segment 액션 — 영문 / 지번 / 도로명(brand tint) / 우편번호(filled primary)
- *
- * onCopyAddress(field, label, text)는 단일 콜백으로 통합한다 — 카드 내부에서 어떤 항목인지 구분해 호출한다.
  */
 @Composable
 fun AddressResultCard(
     address: Address,
     query: String,
     onCardClick: () -> Unit,
-    onCopyAddress: (field: CopyField, label: String, text: String) -> Unit,
+    onCopyPostalCode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val zipLabel = stringResource(R.string.copy_zip_label)
-    val roadLabel = stringResource(R.string.copy_road_label)
-    val jibunLabel = stringResource(R.string.copy_jibun_label)
-    val englishLabel = stringResource(R.string.copy_english_label)
-
     // 사용자가 방금 복사한 항목 — 본문 텍스트가 brand 색으로 잠깐 highlight된다.
     var lastCopied by remember { mutableStateOf<CopyField?>(null) }
     LaunchedEffect(lastCopied) {
@@ -97,24 +88,7 @@ fun AddressResultCard(
         Column {
             CardBody(address = address, query = query, lastCopied = lastCopied)
             HorizontalDivider()
-            CopyBar(
-                onCopyZip = {
-                    onCopyAddress(CopyField.Zip, zipLabel, address.zipCode)
-                    lastCopied = CopyField.Zip
-                },
-                onCopyRoad = {
-                    onCopyAddress(CopyField.Road, roadLabel, address.roadAddress)
-                    lastCopied = CopyField.Road
-                },
-                onCopyJibun = {
-                    onCopyAddress(CopyField.Jibun, jibunLabel, address.jibunAddress)
-                    lastCopied = CopyField.Jibun
-                },
-                onCopyEnglish = {
-                    onCopyAddress(CopyField.English, englishLabel, address.englishAddress)
-                    lastCopied = CopyField.English
-                },
-            )
+            CopyBar(address, onCopyPostalCode) { lastCopied = it }
         }
     }
 }
@@ -256,7 +230,7 @@ private fun AddressResultCardPreview() {
                 ),
             query = "테헤란",
             onCardClick = {},
-            onCopyAddress = { _, _, _ -> },
+            onCopyPostalCode = {},
         )
     }
 }

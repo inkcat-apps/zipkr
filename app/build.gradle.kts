@@ -57,8 +57,8 @@ android {
         applicationId = releaseApplicationId
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -76,18 +76,16 @@ android {
             println("⚠ kakao.rest.api.key / kakao.js.api.key가 local.properties에 없다. 상세 시트 지도가 동작하지 않는다.")
         }
         buildConfigField("Boolean", "SHOW_ADS", "true")
+        buildConfigField("Boolean", "STORE_SCREENSHOTS", "false")
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            val showAds =
-                providers
-                    .gradleProperty("zipkr.showAds")
-                    .orElse("true")
-                    .get()
-                    .toBoolean()
+            val screenshots = providers.gradleProperty("zipkr.storeScreenshots").orNull.toBoolean()
+            val showAds = !screenshots && (providers.gradleProperty("zipkr.showAds").orNull ?: "true").toBoolean()
+            buildConfigField("Boolean", "STORE_SCREENSHOTS", screenshots.toString())
             buildConfigField("Boolean", "SHOW_ADS", showAds.toString())
             // Google sample app and anchored adaptive banner, including on developer devices.
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
@@ -158,6 +156,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // Persistence — DataStore Preferences (검색 히스토리·즐겨찾기 영속)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.preferences)
 
     // Network
@@ -165,13 +164,6 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
-
-    // Image
-    implementation(libs.coil.compose)
-
-    // Accompanist
-    implementation(libs.accompanist.permissions)
-    implementation(libs.accompanist.systemuicontroller)
 
     // Firebase
     implementation(platform(libs.firebase.bom))

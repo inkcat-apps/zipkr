@@ -24,17 +24,19 @@ class MapDeepLinksTest {
 
     @Test
     fun `좌표가 있으면 네이버지도 deep link는 lat lng + name을 사용한다`() {
-        val link = naverMapDeepLink(coord = coord, name = address)
+        val link = naverMapDeepLink(coord = coord, name = address, packageName = "com.example.test")
         assertThat(link).startsWith("nmap://place?")
         assertThat(link).contains("lat=36.98")
         assertThat(link).contains("lng=126.93")
+        assertThat(link).endsWith("&appname=com.example.test")
     }
 
     @Test
     fun `좌표가 null이면 네이버지도 deep link는 query로 fallback한다`() {
-        val link = naverMapDeepLink(coord = null, name = address)
+        val link = naverMapDeepLink(coord = null, name = address, packageName = "com.example.debug")
         assertThat(link).startsWith("nmap://search?")
         assertThat(link).contains("query=")
+        assertThat(link).endsWith("&appname=com.example.debug")
     }
 
     @Test

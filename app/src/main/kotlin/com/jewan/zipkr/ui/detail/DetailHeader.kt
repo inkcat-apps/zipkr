@@ -60,11 +60,11 @@ private val FAVORITE_ICON_SIZE = 24.dp
 @Composable
 fun DetailHeader(
     address: Address,
+    modifier: Modifier = Modifier,
     query: String = "",
     lastCopied: CopyField? = null,
     isFavorite: Boolean = false,
     onFavoriteToggle: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val brand = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface

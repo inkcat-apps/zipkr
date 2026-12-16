@@ -7,7 +7,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -24,25 +23,23 @@ private val MAP_CORNER_RADIUS = 16.dp
 /**
  * WebView로 카카오맵 web SDK를 임베드한다.
  * baseUrl을 https://localhost로 둬야 카카오 web 플랫폼 도메인 검사 통과.
- * setJavaScriptEnabled(true)는 카카오 SDK 로딩에 필요하다 — 우리 자체 JS는 주입 안 함.
+ * setJavaScriptEnabled(true)는 카카오 SDK 로딩에 필요하다.
  *
  * 디자인 결정:
  * - layoutParams MATCH_PARENT 명시: AndroidView가 자식 wrap_content로 측정하면 html viewport가 0이 되어
  *   100% 높이가 0px로 그려진다.
- * - update에서 html 식별자(tag) 비교 후에만 reload: 매 recompose 무조건 reload하면 SDK 로딩 도중 페이지가 끊긴다.
+ * - MapArea가 좌표별로 뷰를 새로 만들므로 생성 시에만 지도를 로드한다.
  * - onTouch에서 requestDisallowInterceptTouchEvent(true): ModalBottomSheet의 swipe 제스처가 WebView 내부
  *   드래그(지도 이동)를 가로채는 걸 막는다.
  */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-fun KakaoMapWebView(
+internal fun KakaoMapWebView(
     coord: Coordinate,
     jsKey: String,
     onFailure: () -> Unit,
     modifier: Modifier = Modifier,
-    level: Int = 3,
 ) {
-    val html = remember(coord, jsKey, level) { buildKakaoMapHtml(coord, jsKey, level) }
     AndroidView(
         modifier = modifier.clip(RoundedCornerShape(MAP_CORNER_RADIUS)),
         factory = { context ->
@@ -63,22 +60,16 @@ fun KakaoMapWebView(
                             if (title == MAP_ERROR_TITLE) onFailure()
                         }
                     }
-                tag = html
                 setOnTouchListener { view, event ->
                     if (event.action == MotionEvent.ACTION_DOWN) {
                         view.parent.requestDisallowInterceptTouchEvent(true)
                     }
                     false
                 }
+                val html = buildKakaoMapHtml(coord, jsKey)
                 loadDataWithBaseURL(MAP_BASE_URL, html, MAP_MIME_TYPE, MAP_ENCODING, null)
             }
         },
         onRelease = { it.destroy() },
-        update = { webView ->
-            if (webView.tag != html) {
-                webView.tag = html
-                webView.loadDataWithBaseURL(MAP_BASE_URL, html, MAP_MIME_TYPE, MAP_ENCODING, null)
-            }
-        },
     )
 }

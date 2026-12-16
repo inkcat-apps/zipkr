@@ -2,6 +2,7 @@ package com.jewan.zipkr.ui.search
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.jewan.zipkr.R
 import com.jewan.zipkr.analytics.AnalyticsTracker
 import com.jewan.zipkr.analytics.SearchQueryType
 import com.jewan.zipkr.data.Address
@@ -215,6 +216,24 @@ class SearchViewModelTest {
         }
 
     @Test
+    fun `공백을 붙여 넣은 우편번호는 입력 원문을 유지하고 다음 페이지까지 숫자만 검색한다`() =
+        runTest {
+            val input = " 06236\t"
+            val addresses = listOf(testAddress("06236", "가상로 1", "가상동", "Test"))
+            coEvery { repository.search("06236", 1, 50) } returns Result.Success(AddressPage(addresses, 1, 51))
+            coEvery { repository.search("06236", 2, 50) } returns Result.Success(AddressPage(emptyList(), 2, 51))
+
+            viewModel.onSidoChange(Sido.SEOUL)
+            viewModel.onQueryChange(input)
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+            viewModel.loadMore()
+
+            assertThat(viewModel.uiState.value.query).isEqualTo(input)
+            coVerify(exactly = 1) { repository.search("06236", 2, 50) }
+            verify(exactly = 1) { analyticsTracker.trackSearchAddress(SearchQueryType.PostalCode, true) }
+        }
+
+    @Test
     fun `우편번호 복사 추적 이벤트를 전달한다`() =
         runTest {
             viewModel.trackCopyPostalCode()
@@ -247,7 +266,7 @@ class SearchViewModelTest {
             viewModel.uiState.test {
                 val phase = awaitItem().phase as SearchUiState.Phase.Error
                 assertThat(phase.error).isEqualTo(apiError)
-                assertThat((phase.error as AppError.ApiBadResponse).isQueryTooBroad).isTrue()
+                assertThat(errorMessageRes(phase.error)).isEqualTo(R.string.error_query_too_broad)
             }
         }
 

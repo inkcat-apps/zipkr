@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (!BuildConfig.SHOW_ADS) {
+        if (BuildConfig.STORE_SCREENSHOTS) {
             hideSystemBarsForStoreScreenshots()
         }
         setContent {
