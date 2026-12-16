@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
+import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.MobileAds
@@ -37,6 +38,8 @@ class AdBannerTest {
                 val root = compose.activity.window.decorView as ViewGroup
                 val banner = root.descendants.filterIsInstance<AdView>().single()
                 val size = requireNotNull(banner.adSize)
+                val expected = AdSize.getLargeAnchoredAdaptiveBannerAdSize(banner.context, size.width)
+                assertEquals(expected.height, size.height)
                 assertTrue(size.getWidthInPixels(banner.context) <= banner.width)
                 assertTrue(size.getHeightInPixels(banner.context) <= banner.height)
                 size.width

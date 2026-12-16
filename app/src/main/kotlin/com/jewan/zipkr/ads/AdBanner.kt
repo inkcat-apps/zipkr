@@ -28,7 +28,7 @@ fun AdBanner(modifier: Modifier = Modifier) {
         if (width <= 0) return@BoxWithConstraints
         val size =
             remember(context, width) {
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width)
+                AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, width)
             }
         if (size.height <= 0 || size.height.dp > maxHeight) return@BoxWithConstraints
 

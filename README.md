@@ -29,7 +29,7 @@
 | 영역 | 선택 |
 |---|---|
 | 언어/UI | Kotlin · Jetpack Compose (Material 3) |
-| minSdk / target | 24 (Android 7.0) / 36 |
+| minSdk / target | 24 (Android 7.0) / 37 (Android 17) |
 | DI | Hilt |
 | 네트워크 | Retrofit + OkHttp + kotlinx-serialization |
 | 영속 저장 | Jetpack DataStore Preferences |
