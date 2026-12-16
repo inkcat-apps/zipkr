@@ -5,10 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import org.junit.Assert.assertEquals
@@ -22,7 +23,7 @@ class AdBannerTest {
     @Test
     fun allRequestsUseChildDirectedTreatment() {
         val config = MobileAds.getRequestConfiguration()
-        assertEquals(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE, config.tagForChildDirectedTreatment)
+        assertEquals(AgeRestrictedTreatment.CHILD, config.ageRestrictedTreatment)
         assertEquals(RequestConfiguration.MAX_AD_CONTENT_RATING_G, config.maxAdContentRating)
     }
 

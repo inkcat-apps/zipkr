@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ internal fun CopyBar(
     onCopied: (CopyField) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = LocalView.current
 
     fun copy(
@@ -63,12 +65,12 @@ internal fun CopyBar(
         labelId: Int,
         text: String,
     ) {
-        val label = context.getString(labelId)
+        val label = resources.getString(labelId)
         context.copyToClipboard(label, text)
         view.lightHaptic()
         // Android 13부터 시스템이 복사를 직접 안내한다.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(context, context.getString(R.string.copy_toast, label), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.copy_toast, label), Toast.LENGTH_SHORT).show()
         }
         if (field == CopyField.Zip) onCopyPostalCode()
         onCopied(field)

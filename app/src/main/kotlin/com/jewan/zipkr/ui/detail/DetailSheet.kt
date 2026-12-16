@@ -17,9 +17,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.jewan.zipkr.BuildConfig
 import com.jewan.zipkr.R
 import com.jewan.zipkr.data.Address
@@ -52,7 +53,7 @@ private val PLACEHOLDER_RADIUS = 16.dp
 
 /**
  * 검색 결과 카드 탭 시 노출되는 상세 모달 시트이다.
- * skipPartiallyExpanded로 풀 높이까지 즉시 확장한다 (시·도 시트와 동일 패턴).
+ * 중간 단계를 건너뛰고 풀 높이까지 즉시 확장한다 (시·도 시트와 동일 패턴).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +63,11 @@ fun DetailSheet(
     query: String = "",
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     val scope = rememberCoroutineScope()
     // The activity-scoped ViewModel can still hold the previous address on the first frame.
     var coordinatePhase by remember(address.roadAddress) { mutableStateOf<CoordinatePhase>(CoordinatePhase.Loading) }

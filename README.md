@@ -5,7 +5,7 @@
 
 [![개인정보 처리방침](https://img.shields.io/badge/Privacy-Policy-blue)](https://jewan100.github.io/privacy/zipkr/)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)](#)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/Compose-Material3-4285F4?logo=jetpackcompose&logoColor=white)](#)
 
 ---
@@ -68,6 +68,8 @@
 ---
 
 ## 빌드
+
+Android SDK 37.1과 JDK 21에서 검증했다.
 
 ### 사전 준비
 
