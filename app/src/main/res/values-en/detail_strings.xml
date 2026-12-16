@@ -1,0 +1,7 @@
+<resources>
+    <string name="detail_close">Close address details</string>
+    <string name="detail_share">Share postal code and street address</string>
+    <string name="detail_share_failed">Unable to open the share sheet</string>
+    <string name="detail_copy_combined">Copy ZIP + street</string>
+    <string name="detail_copy_international">Copy for shipping</string>
+</resources>

@@ -15,6 +15,10 @@ internal object ZipkrColors {
     val OnBrand: Color = ActivePalette.onPrimary
 
     // Surface — light는 팔레트에서, dark는 universal 어두운 톤
+    val BackgroundLight = Color(0xFFF5F7FA)
+    val BackgroundDark = Color(0xFF090F19)
+    val BorderLight = Color(0xFFDBE1E9)
+    val BorderDark = Color(0xFF344155)
     val SurfaceLight: Color = ActivePalette.surface
     val SurfaceDark: Color = Color(0xFF111827)
     val OnSurfaceLight: Color = Color(0xFF111827)
@@ -23,8 +27,8 @@ internal object ZipkrColors {
     // Subtle — light는 팔레트에서, dark는 universal
     val SubtleLight: Color = ActivePalette.subtle
     val SubtleDark: Color = Color(0xFF1F2937)
-    val OnSubtleLight: Color = Color(0xFF6B7280)
-    val OnSubtleDark: Color = Color(0xFF9CA3AF)
+    val OnSubtleLight: Color = Color(0xFF536072)
+    val OnSubtleDark: Color = Color(0xFFB7C2D2)
 
     // Error — 팔레트에서, dark variant는 universal 핑크-레드
     val ErrorLight: Color = ActivePalette.error

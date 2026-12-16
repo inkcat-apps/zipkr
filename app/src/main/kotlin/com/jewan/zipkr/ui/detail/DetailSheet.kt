@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val SHEET_RADIUS = 24.dp
-private val MAP_HEIGHT = 220.dp
+private val MAP_HEIGHT = 188.dp
 private val PLACEHOLDER_RADIUS = 16.dp
 
 /**
@@ -122,6 +124,7 @@ private fun ClickableDragHandle(
             Modifier
                 .fillMaxWidth()
                 .clickable(
+                    onClickLabel = stringResource(R.string.detail_close),
                     interactionSource = interactionSource,
                     // ripple 없이 — 핸들 자체의 시각만 유지한다.
                     indication = null,
@@ -153,7 +156,11 @@ private fun DetailSheetContent(
         }
     }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(bottom = ZipkrSpacing.md),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = ZipkrSpacing.md),
         verticalArrangement = Arrangement.spacedBy(ZipkrSpacing.sm),
     ) {
         DetailHeader(
@@ -163,13 +170,14 @@ private fun DetailSheetContent(
             isFavorite = isFavorite,
             onFavoriteToggle = onFavoriteToggle,
         )
+        CopyBar(address, onCopyPostalCode) { lastCopied = it }
+        ShippingActions(address)
         MapArea(phase = coordinatePhase, onRetry = onRetry)
         MapDeepLinkButtons(
             coord = (coordinatePhase as? CoordinatePhase.Success)?.coordinate,
             address = address.roadAddress,
             modifier = Modifier.padding(horizontal = ZipkrSpacing.md),
         )
-        CopyBar(address, onCopyPostalCode) { lastCopied = it }
     }
 }
 

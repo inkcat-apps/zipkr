@@ -1,7 +1,6 @@
 # zipkr — 한국 우편번호 찾기
 
-> 도로명·지번·건물명·POI·우편번호 어떤 단편이든 5자 안에 정확한 한국 주소를 찾는다.
-> 외국인 사용자를 위해 한·영 UI + 영문 keyword 검색을 1차 시민으로 박았다.
+> 도로명, 지번, 건물명으로 우편번호를 찾거나 우편번호로 주소를 조회하는 Android 앱입니다. 한국어와 영어를 지원합니다.
 
 [![개인정보 처리방침](https://img.shields.io/badge/Privacy-Policy-blue)](https://jewan100.github.io/privacy/zipkr/)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
@@ -14,13 +13,14 @@
 
 | 기능 | 설명 | 관련 ADR |
 |---|---|---|
-| **한글 keyword 검색** | 도로명·지번·건물명을 행안부 API로 즉시 매칭 | — |
-| **우편번호 5자리 역검색** | 5자리 숫자 입력 시 행안부 native 매칭으로 주소 역조회 | [ADR-0003](docs/decisions/0003-postal-reverse-search-native.md) |
-| **검색 히스토리·즐겨찾기** | DataStore 영구 저장. 최근 5건 LRU + 무제한 즐겨찾기, 빈 화면 칩으로 즉시 재진입 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
-| **한·영 i18n + 앱별 언어 설정** | Android 13+ Per-app language 표준 패턴. 디바이스 언어 자동 분기 + OS 설정에서 zipkr만 한·영 토글 | [ADR-0005](docs/decisions/0005-i18n-per-app-language.md) |
-| **영문 POI keyword 검색** | "Gangnam Finance Center" 같은 영문 입력을 Kakao keyword API → 한글 도로명 → 행안부 chain으로 매핑 | [ADR-0002](docs/decisions/0002-kakao-local-api-en-search.md) |
-| **상세 시트** | 도로명·지번·영문주소·우편번호·KakaoMap 미니맵 + 외부 지도 앱 연동 | — |
-| **검색어 하이라이트** | 인접 토큰 merge + 공백 정규화 fallback으로 "안현로서7길45" ↔ "안현로서7길 45" 시각적 동치 | — |
+| 한국어 주소 검색 | 도로명, 지번, 건물명을 행정안전부 도로명주소 API로 조회 | — |
+| 우편번호 검색 | 다섯 자리 우편번호로 전국에서 주소를 조회하고 도로명과 건물 번호를 크게 표시 | [ADR-0003](docs/decisions/0003-postal-reverse-search-native.md) |
+| 최근 본 주소 | 최근 5건을 기기에 저장하고 한 건씩 삭제하거나 삭제 취소 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
+| 즐겨찾기 | 목록에서 우편번호를 복사하고 별명을 수정. 별명은 기기에만 저장하며 복사·공유할 때 제외 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
+| 앱 언어 | 기기 언어에 맞춰 한국어 또는 영어로 표시. Android 13부터 앱별 언어 설정 지원 | [ADR-0005](docs/decisions/0005-i18n-per-app-language.md) |
+| 영문 검색 | 카카오에서 영문 건물명이나 역 이름을 찾은 뒤 행정안전부 API로 주소 조회 | [ADR-0002](docs/decisions/0002-kakao-local-api-en-search.md) |
+| 주소 상세 | 우편번호와 도로명주소 복사·공유, 해외 배송용 영문주소 복사, 카카오 지도와 외부 지도 앱 연결 | — |
+| 검색어 강조 | 띄어쓰기가 다른 경우에도 주소에서 검색어를 찾아 표시 | — |
 
 ---
 

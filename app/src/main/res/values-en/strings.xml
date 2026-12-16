@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">ZipKR</string>
     <string name="search_placeholder">Address or postal code</string>
-    <string name="empty_title">Find a postal code in Korea</string>
-    <string name="empty_description">Try a building or station name in English, or a street address in Korean.\nEnter a 5-digit postal code to find an address.</string>
+    <string name="empty_title">Find an address in Korea</string>
+    <string name="empty_description">Search by building, station or 5-digit postal code.</string>
     <string name="empty_results_title">No matching addresses</string>
     <string name="empty_results_description">Check the spelling or try a nearby landmark.</string>
     <string name="copy_toast">%1$s copied</string>
@@ -73,4 +73,6 @@
     <string name="sido_gyeongbuk">Gyeongbuk</string>
     <string name="sido_gyeongnam">Gyeongnam</string>
     <string name="sido_jeju">Jeju</string>
+    <string name="search_all_regions">Search all regions</string>
+    <string name="postal_nationwide">All regions</string>
 </resources>

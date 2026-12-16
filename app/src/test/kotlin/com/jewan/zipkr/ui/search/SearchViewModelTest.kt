@@ -35,7 +35,7 @@ class SearchViewModelTest {
     private val historyRepository: com.jewan.zipkr.data.SearchHistoryRepository =
         mockk(relaxed = true) {
             // SearchViewModel이 init에서 두 flow를 stateIn으로 collect하므로 빈 flow를 노출한다.
-            every { observeFavorites() } returns flowOf(emptyList())
+            every { observeSavedFavorites() } returns flowOf(emptyList())
             every { observeRecent() } returns flowOf(emptyList())
         }
     private val analyticsTracker: AnalyticsTracker = mockk(relaxed = true)

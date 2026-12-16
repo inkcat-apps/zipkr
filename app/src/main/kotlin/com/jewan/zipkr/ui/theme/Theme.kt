@@ -32,8 +32,11 @@ fun ZipkrTheme(
             darkTheme ->
                 darkColorScheme(
                     primary = ZipkrColors.BrandAccentDark,
-                    onPrimary = ZipkrColors.OnBrand,
-                    background = ZipkrColors.SurfaceDark,
+                    onPrimary = ZipkrColors.SurfaceDark,
+                    background = ZipkrColors.BackgroundDark,
+                    surfaceContainerLow = ZipkrColors.SurfaceDark,
+                    surfaceContainerHigh = ZipkrColors.SurfaceDark,
+                    outlineVariant = ZipkrColors.BorderDark,
                     surface = ZipkrColors.SurfaceDark,
                     onSurface = ZipkrColors.OnSurfaceDark,
                     surfaceVariant = ZipkrColors.SubtleDark,
@@ -44,7 +47,10 @@ fun ZipkrTheme(
                 lightColorScheme(
                     primary = ZipkrColors.BrandAccent,
                     onPrimary = ZipkrColors.OnBrand,
-                    background = ZipkrColors.SurfaceLight,
+                    background = ZipkrColors.BackgroundLight,
+                    surfaceContainerLow = ZipkrColors.SurfaceLight,
+                    surfaceContainerHigh = ZipkrColors.SurfaceLight,
+                    outlineVariant = ZipkrColors.BorderLight,
                     surface = ZipkrColors.SurfaceLight,
                     onSurface = ZipkrColors.OnSurfaceLight,
                     surfaceVariant = ZipkrColors.SubtleLight,
