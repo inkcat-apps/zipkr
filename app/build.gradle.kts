@@ -1,16 +1,15 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("kotlin-parcelize")
+    alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
@@ -26,7 +25,7 @@ val admobBannerUnitId = localProps.getProperty("admob.banner.unit.id", "")
 
 android {
     namespace = "com.jewan.zipkr"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     val releaseApplicationId =
         providers.gradleProperty("zipkr.applicationId").orElse("com.inkcat.zipkr").get()
@@ -56,9 +55,9 @@ android {
     defaultConfig {
         applicationId = releaseApplicationId
         minSdk = 24
-        targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        targetSdk = 37
+        versionCode = 7
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -76,22 +75,20 @@ android {
             println("⚠ kakao.rest.api.key / kakao.js.api.key가 local.properties에 없다. 상세 시트 지도가 동작하지 않는다.")
         }
         buildConfigField("Boolean", "SHOW_ADS", "true")
+        buildConfigField("Boolean", "STORE_SCREENSHOTS", "false")
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            val showAds =
-                providers
-                    .gradleProperty("zipkr.showAds")
-                    .orElse("true")
-                    .get()
-                    .toBoolean()
+            val screenshots = providers.gradleProperty("zipkr.storeScreenshots").orNull.toBoolean()
+            val showAds = !screenshots && (providers.gradleProperty("zipkr.showAds").orNull ?: "true").toBoolean()
+            buildConfigField("Boolean", "STORE_SCREENSHOTS", screenshots.toString())
             buildConfigField("Boolean", "SHOW_ADS", showAds.toString())
-            // Google sample app and anchored adaptive banner, including on developer devices.
+            // Google sample app and fixed-size banner, including on developer devices.
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
-            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
         }
         release {
             isMinifyEnabled = true
@@ -107,11 +104,9 @@ android {
         }
     }
 
-    sourceSets {
-        getByName("main") { java.srcDirs("src/main/kotlin") }
-        getByName("debug") { java.srcDirs("src/debug/kotlin") }
-        getByName("test") { java.srcDirs("src/test/kotlin") }
-        getByName("androidTest") { java.srcDirs("src/androidTest/kotlin") }
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("ko", "en")
     }
 
     compileOptions {
@@ -125,7 +120,15 @@ android {
     }
 
     packaging {
+        // AndroidX ships these two libraries already stripped on every ABI.
+        jniLibs.keepDebugSymbols += setOf("**/libandroidx.graphics.path.so", "**/libdatastore_shared_counter.so")
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) {
+        it.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
     }
 }
 
@@ -133,7 +136,11 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+val detektCli = configurations.create("detektCli")
+
 dependencies {
+    detektCli(libs.detekt.cli)
+
     // AndroidX core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime)
@@ -150,14 +157,16 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
-    implementation(libs.navigation.compose)
-    implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
 
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 ships an older metadata reader than Kotlin 2.5 requires.
+    constraints { add("ksp", libs.kotlin.metadata) }
 
     // Persistence — DataStore Preferences (검색 히스토리·즐겨찾기 영속)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.preferences)
 
     // Network
@@ -165,13 +174,6 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
-
-    // Image
-    implementation(libs.coil.compose)
-
-    // Accompanist
-    implementation(libs.accompanist.permissions)
-    implementation(libs.accompanist.systemuicontroller)
 
     // Firebase
     implementation(platform(libs.firebase.bom))
@@ -213,11 +215,23 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     }
 }
 
-detekt {
-    config.setFrom(files("$rootDir/detekt.yml"))
-    buildUponDefaultConfig = true
-    autoCorrect = true
-}
+// The 1.x plugin uses deprecated Gradle APIs. Run the same stable analyzer directly.
+val detekt =
+    tasks.register<JavaExec>("detekt") {
+        group = "verification"
+        classpath = detektCli
+        mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+        val config = rootProject.file("detekt.yml")
+        val reports = layout.buildDirectory.get().dir("reports/detekt")
+        inputs.files(fileTree("src") { include("**/*.kt", "**/*.kts") }, config)
+        outputs.dir(reports)
+        args("--input", "src", "--config", config, "--build-upon-default-config", "--auto-correct")
+        for (type in listOf("html", "xml", "txt", "sarif", "md")) {
+            args("--report", "$type:${reports.file("detekt.$type")}")
+        }
+    }
+
+tasks.named("check") { dependsOn(detekt) }
 
 ktlint {
     version.set("1.3.1")
@@ -233,6 +247,13 @@ ktlint {
 // 실제로 2026-08-07 검증 중 중복을 주입해도 BUILD SUCCESSFUL 이 나왔다 (--rerun-tasks 로만 잡힘).
 // 입력을 명시해 리소스 변경 시 반드시 재실행되게 한다.
 tasks.withType<Test>().configureEach {
+    // Load MockK's existing agent before startup. Its bootstrap additions prevent class sharing.
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            val agent = classpath.first { it.name.startsWith("byte-buddy-agent-") && it.extension == "jar" }
+            listOf("-javaagent:$agent", "-Xshare:off")
+        },
+    )
     inputs
         .files(fileTree("src/main/res") { include("**/strings.xml") })
         .withPropertyName("stringResources")

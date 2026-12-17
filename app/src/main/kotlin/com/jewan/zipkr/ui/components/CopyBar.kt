@@ -1,161 +1,241 @@
 package com.jewan.zipkr.ui.components
 
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jewan.zipkr.R
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.data.Address
+import com.jewan.zipkr.ui.theme.ZipkrSpacing
+import com.jewan.zipkr.util.copyToClipboard
+import com.jewan.zipkr.util.lightHaptic
+import kotlinx.coroutines.delay
 
-// CopyBar segment 시각 토큰 — 듀얼 강조 (우편 1.4 · 도로명 1.4 · 지번 1 · 영문 1).
-// 우편번호와 도로명주소가 양대 use case라 둘 다 시각 위계 위에 둔다.
-private const val ZIP_SEGMENT_WEIGHT = 1.4f
-private const val ROAD_SEGMENT_WEIGHT = 1.4f
-private const val SECONDARY_SEGMENT_WEIGHT = 1f
+private const val PRIMARY_WEIGHT = 1.4f
+private const val ROAD_TINT_ALPHA = 0.08f
+private val SINGLE_ROW_WIDTH = 290.dp
+private val MIN_TOUCH_HEIGHT = 48.dp
+private val LABEL_SIZE = 13.sp
 
-// 도로명 segment의 brand tint 배경 alpha. 우편(filled)보다는 약하게, plain보다는 강하게.
-private const val ROAD_TINT_ALPHA = 0.10f
-private val SEGMENT_LABEL_SIZE = 12.sp
-private val SEGMENT_VPAD = 14.dp
-private val SEGMENT_DIVIDER_WIDTH = 1.dp
+private val COPY_ICON_SIZE = 16.dp
+private const val FEEDBACK_MS = 1600L
 
-/**
- * Unified Copy Bar — 4-segment 액션 (영문 / 지번 / 도로명 brand tint / 우편번호 filled primary)이다.
- *
- * AddressResultCard와 DetailSheet에서 공통으로 사용한다.
- * 좌→우 순서: 보조 → 핵심 (모바일 thumb reach·확인 다이얼로그 표준 — primary가 우측).
- */
+internal class AddressCopy(
+    val address: Address,
+    val copied: CopyField?,
+    val onCopy: (CopyField) -> Unit,
+)
+
+// A second tap on the same field restarts the confirmation timer.
+private class CopyEvent(
+    val owner: Any,
+    val field: CopyField,
+)
+
+private val LocalCopyEvent = staticCompositionLocalOf<MutableState<CopyEvent?>?> { null }
+
 @Composable
-internal fun CopyBar(
-    onCopyZip: () -> Unit,
-    onCopyRoad: () -> Unit,
-    onCopyJibun: () -> Unit,
-    onCopyEnglish: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-    ) {
-        // 좌→우 순서: 보조 → 핵심 (모바일 thumb reach·확인 다이얼로그 표준 — primary가 우측).
-        // 3단 plain — 보조 use case.
-        SecondarySegment(
-            label = stringResource(R.string.copy_english_short),
-            onClick = onCopyEnglish,
-            modifier = Modifier.weight(SECONDARY_SEGMENT_WEIGHT),
-        )
-        SegmentDivider()
-        SecondarySegment(
-            label = stringResource(R.string.copy_jibun_short),
-            onClick = onCopyJibun,
-            modifier = Modifier.weight(SECONDARY_SEGMENT_WEIGHT),
-        )
-        SegmentDivider()
-        // 2단 brand tint — UC 2·3·4 (카톡 공유 / 공식 문서 / 택배).
-        RoadSegment(
-            onClick = onCopyRoad,
-            modifier = Modifier.weight(ROAD_SEGMENT_WEIGHT),
-        )
-        // 1단 primary filled — UC 1·4 trigger. 도로명·우편 사이 divider 없음 — 톤 차별이 separator.
-        ZipSegment(
-            onClick = onCopyZip,
-            modifier = Modifier.weight(ZIP_SEGMENT_WEIGHT),
-        )
+internal fun CopyFeedbackHost(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalCopyEvent provides rememberCopyEvent(), content = content)
+}
+
+@Composable
+private fun rememberCopyEvent(): MutableState<CopyEvent?> {
+    val state = remember { mutableStateOf<CopyEvent?>(null) }
+    val current = state.value
+    LaunchedEffect(current) {
+        if (current != null) {
+            delay(FEEDBACK_MS)
+            if (state.value === current) state.value = null
+        }
+    }
+    return state
+}
+
+@Composable
+internal fun rememberAddressCopy(
+    address: Address,
+    onCopied: (CopyKind) -> Unit,
+): AddressCopy {
+    val view = LocalView.current
+    // A result and its detail sheet can show the same address at the same time.
+    val owner = remember(address) { Any() }
+    var event by LocalCopyEvent.current ?: rememberCopyEvent()
+    val copied = event?.takeIf { it.owner === owner }?.field
+    return AddressCopy(address, copied) { field ->
+        val context = view.context
+        val label = context.getString(field.label)
+        val value = field.value(address)
+        if (value.isNotBlank() && context.copyToClipboard(label, value)) {
+            event = CopyEvent(owner, field)
+            view.lightHaptic()
+            onCopied(field.kind)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, context.getString(R.string.copy_toast, label), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 }
 
 @Composable
-private fun ZipSegment(
-    onClick: () -> Unit,
+private fun Modifier.copyField(
+    copy: AddressCopy,
+    field: CopyField,
+): Modifier {
+    val action = stringResource(R.string.result_copy_action, stringResource(field.label))
+    val copied = stringResource(R.string.result_copied)
+    return this
+        .semantics { if (copy.copied == field) stateDescription = copied }
+        .clickable(
+            enabled = field.value(copy.address).isNotBlank(),
+            onClickLabel = action,
+            role = Role.Button,
+        ) { copy.onCopy(field) }
+}
+
+@Composable
+internal fun CopyBar(copy: AddressCopy) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Large sp values scale differently from labels on Android 14 and later.
+        val compact = maxWidth < SINGLE_ROW_WIDTH * LocalDensity.current.fontScale
+        val columns = if (compact) 2 else CopyField.entries.size
+        Column {
+            CopyField.entries.chunked(columns).forEachIndexed { index, fields ->
+                if (index > 0) HorizontalDivider()
+                CopyRow(fields, copy)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CopyRow(
+    fields: List<CopyField>,
+    copy: AddressCopy,
+) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        fields.forEachIndexed { index, field ->
+            val weight =
+                when (field) {
+                    CopyField.Road, CopyField.Zip -> PRIMARY_WEIGHT
+                    else -> 1f
+                }
+            if (index > 0 && field != CopyField.Zip) VerticalDivider()
+            CopyButton(
+                field = field,
+                copy = copy,
+                modifier = Modifier.weight(weight),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CopyButton(
+    field: CopyField,
+    copy: AddressCopy,
     modifier: Modifier = Modifier,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxHeight(),
-        shape = RectangleShape,
-        contentPadding = PaddingValues(vertical = SEGMENT_VPAD),
-    ) {
-        Text(
-            text = stringResource(R.string.copy_zip_short),
-            fontSize = SEGMENT_LABEL_SIZE,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun RoadSegment(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier.fillMaxHeight(),
-        shape = RectangleShape,
-        colors =
-            ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = ROAD_TINT_ALPHA),
-                contentColor = MaterialTheme.colorScheme.primary,
-            ),
-        contentPadding = PaddingValues(vertical = SEGMENT_VPAD),
-    ) {
-        Text(
-            text = stringResource(R.string.copy_road_short),
-            fontSize = SEGMENT_LABEL_SIZE,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun SecondarySegment(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier.fillMaxHeight(),
-        shape = RectangleShape,
-        contentPadding = PaddingValues(vertical = SEGMENT_VPAD),
-    ) {
-        Text(
-            text = label,
-            fontSize = SEGMENT_LABEL_SIZE,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-/**
- * Material3 VerticalDivider는 1.2.0+ 필요. 우리 BOM에 포함됐는지 불확실하므로
- * 동등한 효과의 단순 Box로 대체한다 (1dp width × 부모 높이 fill, outline 색).
- */
-@Composable
-private fun SegmentDivider() {
+    val colors = MaterialTheme.colorScheme
+    val selected = field == (copy.copied ?: CopyField.Zip)
+    val background =
+        when {
+            selected -> colors.primary
+            field == CopyField.Road -> colors.primary.copy(alpha = ROAD_TINT_ALPHA)
+            else -> Color.Transparent
+        }
+    val foreground =
+        when {
+            field.value(copy.address).isBlank() -> colors.outline
+            selected -> colors.onPrimary
+            else -> colors.primary
+        }
     Box(
         modifier =
-            Modifier
-                .width(SEGMENT_DIVIDER_WIDTH)
+            modifier
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant),
-    )
+                .background(background)
+                .copyField(copy, field)
+                .heightIn(min = MIN_TOUCH_HEIGHT)
+                .padding(vertical = ZipkrSpacing.sm),
+        contentAlignment = Alignment.Center,
+    ) {
+        CopyLabel(field, foreground, copy.copied == field)
+    }
+}
+
+@Composable
+private fun CopyLabel(
+    field: CopyField,
+    color: Color,
+    copied: Boolean,
+) {
+    val zip = field == CopyField.Zip
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ZipkrSpacing.xs),
+    ) {
+        if (zip || copied) {
+            Icon(
+                if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(COPY_ICON_SIZE),
+                tint = color,
+            )
+        }
+        Text(
+            text = stringResource(field.shortLabel),
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (copied) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = LABEL_SIZE,
+            maxLines = 1,
+            autoSize = if (copied) TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LABEL_SIZE) else null,
+            textAlign = TextAlign.Center,
+        )
+    }
 }

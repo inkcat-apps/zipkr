@@ -34,16 +34,16 @@ internal object Palettes {
             error = Color(0xFFF59E0B),
         )
 
-    val BrickRed =
+    val PostalRed =
         Palette(
             code = "B",
-            name = "Brick Red (모던 우체국)",
-            primary = Color(0xFFB91C1C),
-            primaryDark = Color(0xFFFCA5A5),
+            name = "Postal Red + Navy",
+            primary = Color(0xFFC90426),
+            primaryDark = Color(0xFFFF919D),
             onPrimary = Color.White,
             surface = Color(0xFFFFFFFF),
-            subtle = Color(0xFFFEF2F2),
-            error = Color(0xFFEA580C),
+            subtle = Color(0xFFEDF2F4),
+            error = Color(0xFFAB1934),
         )
 
     val PostalNavy =
@@ -122,7 +122,7 @@ internal object Palettes {
     val all =
         listOf(
             KoreaPostRed,
-            BrickRed,
+            PostalRed,
             PostalNavy,
             PostalYellow,
             CrimsonCream,
@@ -136,4 +136,4 @@ internal object Palettes {
  * 현재 활성 팔레트.
  * 브랜드 컬러 교체 시 본 한 줄만 바꾸면 [ZipkrColors]·`Theme.kt`·쇼케이스가 모두 따라 바뀐다.
  */
-internal val ActivePalette: Palette = Palettes.BrickRed
+internal val ActivePalette: Palette = Palettes.PostalRed

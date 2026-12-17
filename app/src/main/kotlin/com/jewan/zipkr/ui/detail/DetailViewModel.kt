@@ -3,6 +3,8 @@ package com.jewan.zipkr.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jewan.zipkr.analytics.AnalyticsTracker
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.analytics.MapProvider
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.CoordinateRepository
 import com.jewan.zipkr.data.Result
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -56,16 +59,42 @@ class DetailViewModel
         /**
          * 시트 진입 시 호출 — 같은 주소를 다시 열어도 최근 list 맨 앞으로 끌어올린다.
          */
-        fun rememberRecent(address: Address) {
-            viewModelScope.launch { searchHistoryRepository.addRecent(address) }
+        fun rememberRecent(
+            address: Address,
+            onFailure: () -> Unit,
+        ) {
+            save(onFailure) { searchHistoryRepository.addRecent(address) }
         }
 
-        fun toggleFavorite(address: Address) {
-            viewModelScope.launch { searchHistoryRepository.toggleFavorite(address) }
+        fun toggleFavorite(
+            address: Address,
+            onFailure: () -> Unit,
+        ) {
+            save(onFailure) {
+                val added = searchHistoryRepository.toggleFavorite(address)
+                analyticsTracker.trackFavoriteChanged(added)
+            }
         }
 
-        fun trackCopyPostalCode() {
-            analyticsTracker.trackCopyPostalCode()
+        private fun save(
+            onFailure: () -> Unit,
+            write: suspend () -> Unit,
+        ) {
+            viewModelScope.launch {
+                try {
+                    write()
+                } catch (_: IOException) {
+                    onFailure()
+                }
+            }
+        }
+
+        fun trackCopy(kind: CopyKind) {
+            analyticsTracker.trackCopy(kind)
+        }
+
+        fun trackMapSelected(provider: MapProvider) {
+            analyticsTracker.trackMapSelected(provider)
         }
 
         /**

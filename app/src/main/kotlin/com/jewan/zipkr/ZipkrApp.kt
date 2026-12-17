@@ -1,6 +1,7 @@
 package com.jewan.zipkr
 
 import android.app.Application
+import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -32,7 +33,7 @@ class ZipkrApp : Application() {
                 .getRequestConfiguration()
                 .toBuilder()
                 // ZIPKR has no age screen, so every request gets child-directed treatment.
-                .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
+                .setAgeRestrictedTreatment(AgeRestrictedTreatment.CHILD)
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
                 .build()
         MobileAds.setRequestConfiguration(requestConfiguration)

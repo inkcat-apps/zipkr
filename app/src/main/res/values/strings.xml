@@ -1,8 +1,9 @@
 <resources>
     <string name="app_name">우편번호</string>
-    <string name="search_placeholder">주소 또는 우편번호</string>
-    <string name="empty_title">주소로 우편번호 찾기</string>
-    <string name="empty_description">도로명, 지번, 건물명으로 검색해 보세요.\n우편번호 5자리로 주소도 찾을 수 있어요.</string>
+    <string name="search_placeholder">주소·건물명·우편번호</string>
+    <string name="search_short_hint">주소·우편번호</string>
+    <string name="empty_title">도로명이나 지번으로 검색하세요</string>
+    <string name="empty_description">우편번호 5자리로 주소도 찾을 수 있어요.</string>
     <string name="empty_results_title">일치하는 주소가 없어요</string>
     <string name="empty_results_description">도로명에 건물 번호를 더하거나 건물명으로 검색해 보세요.</string>
     <string name="copy_toast">%1$s를 복사했어요</string>
@@ -52,7 +53,7 @@
 
     <!-- 상세 화면 — 외부 지도 앱 진입 + 카카오맵 임베드 상태 -->
     <string name="map_open_kakao">카카오맵</string>
-    <string name="map_open_naver">네이버 지도</string>
+    <string name="map_open_naver">네이버지도</string>
     <string name="map_load_failed">지도를 불러오지 못했어요</string>
     <string name="map_load_retry">지도 다시 불러오기</string>
 
@@ -83,4 +84,6 @@
     <string name="sido_gyeongbuk">경북</string>
     <string name="sido_gyeongnam">경남</string>
     <string name="sido_jeju">제주</string>
+    <string name="search_all_regions">전국에서 다시 검색</string>
+    <string name="postal_nationwide">전국 검색</string>
 </resources>

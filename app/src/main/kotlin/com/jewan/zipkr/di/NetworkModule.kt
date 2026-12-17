@@ -1,6 +1,5 @@
 package com.jewan.zipkr.di
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.jewan.zipkr.BuildConfig
 import com.jewan.zipkr.data.provider.juso.JusoApi
 import com.jewan.zipkr.data.provider.kakao.KakaoLocalApi
@@ -13,6 +12,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import javax.inject.Named
 import javax.inject.Singleton
 

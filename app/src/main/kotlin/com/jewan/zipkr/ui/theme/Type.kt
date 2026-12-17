@@ -32,6 +32,7 @@ private val Pretendard =
     FontFamily(
         pretendardFont(FontWeight.Normal, 400),
         pretendardFont(FontWeight.Medium, 500),
+        pretendardFont(FontWeight.SemiBold, 600),
         pretendardFont(FontWeight.Bold, 700),
     )
 
@@ -72,7 +73,7 @@ internal val ZipkrTypography =
     Typography(
         displayLarge = pretendardStyle(FontWeight.Bold, sizeSp = 48, lineHeightSp = 56),
         headlineLarge = pretendardStyle(FontWeight.Bold, sizeSp = 32, lineHeightSp = 40),
-        titleLarge = pretendardStyle(FontWeight.Medium, sizeSp = 22, lineHeightSp = 28),
+        titleLarge = pretendardStyle(FontWeight.SemiBold, sizeSp = 22, lineHeightSp = 28),
         titleMedium = pretendardStyle(FontWeight.Medium, sizeSp = 16, lineHeightSp = 24),
         bodyLarge = pretendardStyle(FontWeight.Normal, sizeSp = 16, lineHeightSp = 24),
         bodyMedium = pretendardStyle(FontWeight.Normal, sizeSp = 14, lineHeightSp = 20),
