@@ -27,8 +27,8 @@ import com.jewan.zipkr.ui.theme.ZipkrTheme
 fun ErrorView(
     message: String,
     onRetry: (() -> Unit)?,
-    retryLabel: String = stringResource(R.string.action_retry),
     modifier: Modifier = Modifier,
+    retryLabel: String = stringResource(R.string.action_retry),
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(ZipkrSpacing.xl),
@@ -41,7 +41,9 @@ fun ErrorView(
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
         )
-        if (onRetry != null) Button(onClick = onRetry) { Text(retryLabel) }
+        if (onRetry != null) {
+            Button(onClick = onRetry) { Text(retryLabel) }
+        }
     }
 }
 

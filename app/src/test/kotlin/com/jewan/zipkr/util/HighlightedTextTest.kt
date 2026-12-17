@@ -62,7 +62,7 @@ class HighlightedTextTest {
     }
 
     @Test
-    fun `공백 없는 query가 텍스트의 공백 포함 영역과 매칭된다 (정규화 fallback)`() {
+    fun `공백 없는 query가 텍스트의 공백 포함 영역과 매칭된다`() {
         val text = "충북 충주시 안현로서7길 45"
         val result = highlightQuery(text, "안현로서7길45", style)
 
@@ -87,9 +87,22 @@ class HighlightedTextTest {
     }
 
     @Test
-    fun `토큰 매칭이 잡히면 정규화 fallback은 추가 span을 만들지 않는다`() {
-        // "안중"이 토큰 매칭으로 1번 잡히고, 정규화 fallback이 같은 위치를 다시 추가하지 않는다.
-        val result = highlightQuery("경기도 평택시 안중읍", "안중", style)
-        assertThat(result.spanStyles).hasSize(1)
+    fun `정확히 일치하는 토큰과 공백을 건너뛴 토큰을 한 번씩 강조한다`() {
+        val result = highlightQuery("안중읍 안 중리", "안중", style)
+        assertThat(result.spanStyles.map { result.text.substring(it.start, it.end) }).containsExactly("안중", "안 중")
+    }
+
+    @Test
+    fun `여러 검색어 중 붙여 쓴 도로명과 건물번호도 함께 강조한다`() {
+        val text = "서울특별시 강남구 테헤란로 123"
+        val span = highlightQuery(text, "강남구 테헤란로123", style).spanStyles.single()
+        assertThat(text.substring(span.start, span.end)).isEqualTo("강남구 테헤란로 123")
+    }
+
+    @Test
+    fun `겹치는 검색어는 같은 글자에 강조를 중복하지 않는다`() {
+        val text = "테헤란로 123"
+        val span = highlightQuery(text, "테헤란로123 123", style).spanStyles.single()
+        assertThat(text.substring(span.start, span.end)).isEqualTo(text)
     }
 }

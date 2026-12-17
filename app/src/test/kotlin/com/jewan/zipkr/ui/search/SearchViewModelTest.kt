@@ -2,7 +2,10 @@ package com.jewan.zipkr.ui.search
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.jewan.zipkr.R
 import com.jewan.zipkr.analytics.AnalyticsTracker
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.analytics.SearchOutcome
 import com.jewan.zipkr.analytics.SearchQueryType
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AddressPage
@@ -96,7 +99,45 @@ class SearchViewModelTest {
             advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
 
             assertThat(viewModel.uiState.value).isEqualTo(SearchUiState())
+            verify(exactly = 0) { analyticsTracker.trackSearchResult(any()) }
             coVerify(exactly = 1) { repository.search("강남", 1, 50) }
+        }
+
+    @Test
+    fun `검색 키는 자동 검색이 시작된 뒤와 완료된 뒤에 같은 검색을 반복하지 않는다`() =
+        runTest {
+            val address = testAddress("06234", "강남구", "", "")
+            coEvery { repository.search("강남", 1, 50) } coAnswers {
+                delay(100)
+                Result.Success(AddressPage(listOf(address), 1, 1))
+            }
+
+            viewModel.onQueryChange("강남")
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+            viewModel.searchNow()
+            advanceTimeBy(101)
+            viewModel.searchNow()
+
+            coVerify(exactly = 1) { repository.search("강남", 1, 50) }
+            verify(exactly = 1) { analyticsTracker.trackSearchAddress(SearchQueryType.Korean, false) }
+            verify(exactly = 1) { analyticsTracker.trackSearchResult(SearchOutcome.Success) }
+        }
+
+    @Test
+    fun `검색 키는 대기 중에 즉시 실행하고 실패 후 재시도하되 빈 결과는 다시 요청하지 않는다`() =
+        runTest {
+            coEvery { repository.search("강남", 1, 50) } returnsMany
+                listOf(Result.Failure(AppError.Network()), Result.Success(AddressPage(emptyList(), 1, 0)))
+
+            viewModel.onQueryChange("강남")
+            viewModel.searchNow()
+            verify(exactly = 1) { analyticsTracker.trackSearchResult(SearchOutcome.Error) }
+            viewModel.searchNow()
+            viewModel.searchNow()
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+
+            coVerify(exactly = 2) { repository.search("강남", 1, 50) }
+            verify(exactly = 1) { analyticsTracker.trackSearchResult(SearchOutcome.Empty) }
         }
 
     @Test
@@ -215,11 +256,31 @@ class SearchViewModelTest {
         }
 
     @Test
+    fun `공백을 붙여 넣은 우편번호는 입력 원문을 유지하고 다음 페이지까지 숫자만 검색한다`() =
+        runTest {
+            val input = " 06236\t"
+            val addresses = listOf(testAddress("06236", "가상로 1", "가상동", "Test"))
+            coEvery { repository.search("06236", 1, 50) } returns Result.Success(AddressPage(addresses, 1, 51))
+            coEvery { repository.search("06236", 2, 50) } returns Result.Success(AddressPage(emptyList(), 2, 51))
+
+            viewModel.onSidoChange(Sido.SEOUL)
+            viewModel.onQueryChange(input)
+            advanceTimeBy(DEBOUNCE_MS_FOR_TEST + 1)
+            viewModel.loadMore()
+
+            assertThat(viewModel.uiState.value.query).isEqualTo(input)
+            coVerify(exactly = 1) { repository.search("06236", 2, 50) }
+            verify(exactly = 1) { analyticsTracker.trackSearchAddress(SearchQueryType.PostalCode, true) }
+        }
+
+    @Test
     fun `우편번호 복사 추적 이벤트를 전달한다`() =
         runTest {
-            viewModel.trackCopyPostalCode()
+            viewModel.trackDetailOpen()
+            viewModel.trackCopy(CopyKind.Zip)
 
-            verify(exactly = 1) { analyticsTracker.trackCopyPostalCode() }
+            verify(exactly = 1) { analyticsTracker.trackDetailOpen() }
+            verify(exactly = 1) { analyticsTracker.trackCopy(CopyKind.Zip) }
         }
 
     @Test
@@ -247,7 +308,7 @@ class SearchViewModelTest {
             viewModel.uiState.test {
                 val phase = awaitItem().phase as SearchUiState.Phase.Error
                 assertThat(phase.error).isEqualTo(apiError)
-                assertThat((phase.error as AppError.ApiBadResponse).isQueryTooBroad).isTrue()
+                assertThat(errorMessageRes(phase.error)).isEqualTo(R.string.error_query_too_broad)
             }
         }
 
@@ -287,6 +348,7 @@ class SearchViewModelTest {
             assertThat(afterLoadMore.results).hasSize(3)
             assertThat(afterLoadMore.currentPage).isEqualTo(2)
             assertThat(afterLoadMore.results.last().zipCode).isEqualTo("33333")
+            verify(exactly = 1) { analyticsTracker.trackSearchResult(any()) }
         }
 
     @Test
@@ -377,6 +439,8 @@ class SearchViewModelTest {
             viewModel.onSidoChange(null)
             val all = viewModel.uiState.value.phase as SearchUiState.Phase.Success
             assertThat(all.results).containsExactly(seoul, busan)
+            verify(exactly = 3) { analyticsTracker.trackSearchResult(SearchOutcome.Success) }
+            verify(exactly = 1) { analyticsTracker.trackSearchResult(SearchOutcome.Empty) }
         }
 
     @Test

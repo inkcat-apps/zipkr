@@ -21,10 +21,10 @@ interface SearchHistoryRepository {
     /** 결과 카드 탭 → detail sheet 진입 시 호출. 동일 stableKey가 있으면 맨 앞으로 끌어올린다. */
     suspend fun addRecent(address: Address)
 
-    /** 즐겨찾기 토글. 이미 즐겨찾기면 제거, 없으면 추가한다. */
-    suspend fun toggleFavorite(address: Address)
+    /** 저장이 끝나면 추가는 true, 해제는 false를 반환한다. */
+    suspend fun toggleFavorite(address: Address): Boolean
 
-    /** 칩 long-press 등으로 개별 삭제. */
+    /** 최근 본 주소에서 한 건을 삭제한다. */
     suspend fun removeRecent(address: Address)
 
     suspend fun removeFavorite(address: Address)

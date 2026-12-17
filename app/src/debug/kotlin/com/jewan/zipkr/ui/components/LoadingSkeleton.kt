@@ -24,13 +24,13 @@ import com.jewan.zipkr.ui.theme.ZipkrSpacing
 import com.jewan.zipkr.ui.theme.ZipkrTheme
 
 /**
- * 검색 로딩 중 표시하는 스켈레톤 카드 N장이다.
+ * 디자인 미리보기에 표시하는 스켈레톤 카드 N장이다.
  * 사용자에게 "곧 결과가 온다"는 즉시성 신호를 준다.
  */
 @Composable
 fun LoadingSkeleton(
-    cardCount: Int = 3,
     modifier: Modifier = Modifier,
+    cardCount: Int = 3,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(ZipkrSpacing.md),

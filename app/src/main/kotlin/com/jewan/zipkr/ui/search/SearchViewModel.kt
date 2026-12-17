@@ -3,6 +3,8 @@ package com.jewan.zipkr.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jewan.zipkr.analytics.AnalyticsTracker
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.analytics.SearchOutcome
 import com.jewan.zipkr.analytics.SearchQueryType
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AddressPage
@@ -10,7 +12,8 @@ import com.jewan.zipkr.data.AddressRepository
 import com.jewan.zipkr.data.Result
 import com.jewan.zipkr.data.SearchHistoryRepository
 import com.jewan.zipkr.data.Sido
-import com.jewan.zipkr.data.isEnglishOnly
+import com.jewan.zipkr.data.isPostalCode
+import com.jewan.zipkr.data.usesKakaoSearch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,6 +59,7 @@ class SearchViewModel
 
         // 자동 검색 대기, 첫 페이지, 다음 페이지는 동시에 진행하지 않는다.
         private var searchJob: Job? = null
+        private var debouncing = false
 
         fun onQueryChange(query: String) {
             if (query == _uiState.value.query) return
@@ -71,8 +75,9 @@ class SearchViewModel
             state: SearchUiState,
             delayMs: Long,
         ) {
-            if (state.query.length < MIN_QUERY_LEN) {
+            if (state.query.trim().length < MIN_QUERY_LEN) {
                 searchJob?.cancel()
+                debouncing = false
                 _uiState.value = state.copy(phase = SearchUiState.Phase.Idle)
             } else {
                 runSearch(state, delayMs)
@@ -80,11 +85,21 @@ class SearchViewModel
         }
 
         fun searchNow() {
-            runSearch(_uiState.value, delayMs = 0)
+            val state = _uiState.value
+            // Submitting can skip the debounce or retry a failure, but must not replay a completed search.
+            if (debouncing || state.phase == SearchUiState.Phase.Idle || state.phase is SearchUiState.Phase.Error) {
+                runSearch(state, delayMs = 0)
+            }
         }
 
-        fun trackCopyPostalCode() {
-            analyticsTracker.trackCopyPostalCode()
+        suspend fun removeRecent(address: Address) = historyRepository.removeRecent(address)
+
+        fun trackCopy(kind: CopyKind) {
+            analyticsTracker.trackCopy(kind)
+        }
+
+        fun trackDetailOpen() {
+            analyticsTracker.trackDetailOpen()
         }
 
         /**
@@ -93,13 +108,8 @@ class SearchViewModel
          */
         fun loadMore() {
             val current = _uiState.value.phase as? SearchUiState.Phase.Success ?: return
-            val query = _uiState.value.query
-            val canLoad =
-                current.hasNext &&
-                    !current.isLoadingMore &&
-                    query.isNotBlank() &&
-                    query.length >= MIN_QUERY_LEN
-            if (!canLoad) return
+            val query = _uiState.value.query.trim()
+            if (!current.hasNext || current.isLoadingMore || query.length < MIN_QUERY_LEN) return
 
             // 재시도 케이스를 위해 loadMoreError도 함께 reset한다.
             _uiState.value =
@@ -148,24 +158,36 @@ class SearchViewModel
             delayMs: Long,
         ) {
             searchJob?.cancel()
-            if (state.query.isBlank()) {
+            val query = state.query.trim()
+            if (query.isEmpty()) {
                 _uiState.value = state.copy(phase = SearchUiState.Phase.Idle)
                 return
             }
             // 대기 중에도 이전 결과로 다음 페이지를 요청할 수 없도록 즉시 상태를 바꾼다.
+            debouncing = delayMs > 0
             _uiState.value = state.copy(phase = SearchUiState.Phase.Loading)
             searchJob =
                 viewModelScope.launch {
                     delay(delayMs)
+                    debouncing = false
                     analyticsTracker.trackSearchAddress(
-                        queryType = state.query.searchQueryType(),
+                        queryType = query.searchQueryType(),
                         sidoSelected = state.selectedSido != null,
                     )
-                    val effective = effectiveQuery(state.query, state.selectedSido)
+                    val effective = effectiveQuery(query, state.selectedSido)
                     val result = repository.search(effective, page = 1, pageSize = PAGE_SIZE)
                     ensureActive()
-                    val englishSido = state.selectedSido?.takeIf { state.query.isEnglishOnly() }
-                    _uiState.value = state.copy(phase = mapFirstPage(result, englishSido))
+                    val englishSido = state.selectedSido?.takeIf { query.usesKakaoSearch() }
+                    val phase = mapFirstPage(result, englishSido)
+                    _uiState.value = state.copy(phase = phase)
+                    analyticsTracker.trackSearchResult(
+                        when (phase) {
+                            is SearchUiState.Phase.Success -> SearchOutcome.Success
+                            SearchUiState.Phase.Empty -> SearchOutcome.Empty
+                            is SearchUiState.Phase.Error -> SearchOutcome.Error
+                            else -> return@launch
+                        },
+                    )
                 }
         }
 
@@ -176,14 +198,14 @@ class SearchViewModel
         ): String =
             when {
                 sido == null -> query
-                query.matches(POSTAL_CODE_PATTERN) || query.isEnglishOnly() -> query
+                query.isPostalCode() || query.usesKakaoSearch() -> query
                 else -> "${sido.apiPrefix} $query"
             }
 
         private fun String.searchQueryType(): SearchQueryType =
             when {
-                matches(POSTAL_CODE_PATTERN) -> SearchQueryType.PostalCode
-                isEnglishOnly() -> SearchQueryType.English
+                isPostalCode() -> SearchQueryType.PostalCode
+                usesKakaoSearch() -> SearchQueryType.English
                 else -> SearchQueryType.Korean
             }
 
@@ -224,11 +246,6 @@ class SearchViewModel
 
             // 행안부 API 최대 countPerPage는 100이다. 50으로 설정해 네트워크·처리 부담을 줄인다.
             const val PAGE_SIZE = 50
-
-            // 5자리 숫자(우편번호) 입력은 행안부 API가 native 지원하므로 그대로 keyword로 보낸다.
-            // 단 sido prefix 합성 시점에 매칭해 prefix 추가를 건너뛴다 ("서울특별시 06236"은 빈 결과).
-            // String.matches(Regex)는 full-match라 앵커 불필요.
-            val POSTAL_CODE_PATTERN = Regex("""\d{5}""")
 
             // WhileSubscribed의 stop timeout — 화면 회전 등 짧은 unsubscribe 시 dataStore 재구독 비용을 회피한다.
             const val STOP_TIMEOUT_MS = 5_000L

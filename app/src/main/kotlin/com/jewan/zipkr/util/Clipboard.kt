@@ -12,7 +12,8 @@ import androidx.core.content.getSystemService
 fun Context.copyToClipboard(
     label: String,
     text: String,
-) {
-    val manager = getSystemService<ClipboardManager>() ?: return
+): Boolean {
+    val manager = getSystemService<ClipboardManager>() ?: return false
     manager.setPrimaryClip(ClipData.newPlainText(label, text))
+    return true
 }

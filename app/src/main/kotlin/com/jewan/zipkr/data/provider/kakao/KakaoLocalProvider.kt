@@ -1,5 +1,6 @@
 package com.jewan.zipkr.data.provider.kakao
 
+import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AddressPage
 import com.jewan.zipkr.data.AppError
 import com.jewan.zipkr.data.Result
@@ -40,15 +41,11 @@ class KakaoLocalProvider
                 val keywordResponse = kakaoApi.searchByKeyword(query)
                 val roadAddresses =
                     keywordResponse.documents
-                        .map { it.roadAddressName }
+                        .map { it.roadAddressName.trim() }
                         .filter { it.isNotBlank() }
                         .distinct()
 
-                if (roadAddresses.isEmpty()) {
-                    Result.Success(AddressPage(items = emptyList(), currentPage = page, totalCount = 0))
-                } else {
-                    chainToJuso(roadAddresses, page, pageSize)
-                }
+                chainToJuso(roadAddresses, page, pageSize)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (io: IOException) {
@@ -59,32 +56,21 @@ class KakaoLocalProvider
                 Result.Failure(AppError.Unknown(t))
             }
 
-        /**
-         * Kakao 후보 도로명들을 행안부 API에 순차 전달하고 결과를 누적·dedup한다.
-         * 하나라도 실패하면 그 단계의 에러를 그대로 전파한다 (전체 실패로 간주 — 일부 결과만 보여주면 사용자 혼란).
-         */
         private suspend fun chainToJuso(
             roadAddresses: List<String>,
             page: Int,
             pageSize: Int,
         ): Result<AddressPage> {
-            val collected = mutableListOf<com.jewan.zipkr.data.Address>()
-            val seen = mutableSetOf<String>()
+            val collected = mutableListOf<Address>()
             for (road in roadAddresses) {
                 val partial = jusoProvider.search(road, page = 1, pageSize = pageSize)
-                if (partial is Result.Failure) return Result.Failure(partial.error)
-                accumulateUnique((partial as Result.Success).value.items, collected, seen)
+                if (partial is Result.Failure && !partial.error.isRejectedRoad()) return partial
+                if (partial is Result.Success) collected += partial.value.items
             }
-            return Result.Success(
-                AddressPage(items = collected, currentPage = page, totalCount = collected.size),
-            )
+            val items = collected.distinctBy { it.stableKey }
+            return Result.Success(AddressPage(items = items, currentPage = page, totalCount = items.size))
         }
 
-        private fun accumulateUnique(
-            items: List<com.jewan.zipkr.data.Address>,
-            collected: MutableList<com.jewan.zipkr.data.Address>,
-            seen: MutableSet<String>,
-        ) {
-            items.forEach { addr -> if (seen.add(addr.stableKey)) collected += addr }
-        }
+        // 행안부가 거절한 도로명은 사용자가 입력한 영문 검색어와 다르다.
+        private fun AppError.isRejectedRoad(): Boolean = this is AppError.ApiBadResponse && kind.isQueryError
     }

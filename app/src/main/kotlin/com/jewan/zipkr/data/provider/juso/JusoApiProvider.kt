@@ -3,6 +3,7 @@ package com.jewan.zipkr.data.provider.juso
 import com.jewan.zipkr.data.AddressPage
 import com.jewan.zipkr.data.AppError
 import com.jewan.zipkr.data.Result
+import com.jewan.zipkr.data.isPostalCode
 import com.jewan.zipkr.data.provider.AddressProvider
 import com.jewan.zipkr.di.DiQualifiers
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,7 @@ class JusoApiProvider
             pageSize: Int,
         ): Result<AddressPage> =
             try {
-                searchPages(query, page, pageSize)
+                searchPages(query.trim(), page, pageSize)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (io: IOException) {
@@ -68,7 +69,7 @@ class JusoApiProvider
             page: Int,
             limit: Int,
         ): AddressPage {
-            val rows = if (query.matches(POSTAL_CODE)) juso.filter { it.zipNo == query } else juso
+            val rows = if (query.isPostalCode()) juso.filter { it.zipNo == query } else juso
             val total = common.totalCount.toIntOrNull()?.coerceIn(0, limit) ?: 0
             return AddressPage(
                 items = rows.map { it.toDomain() },
@@ -79,6 +80,5 @@ class JusoApiProvider
 
         private companion object {
             const val SUCCESS_CODE = "0"
-            val POSTAL_CODE = Regex("""[0-9]{5}""")
         }
     }

@@ -1,0 +1,5 @@
+<resources>
+    <string name="result_map_action">Open address details</string>
+    <string name="result_copy_action">Copy %1$s</string>
+    <string name="result_copied">Copied</string>
+</resources>

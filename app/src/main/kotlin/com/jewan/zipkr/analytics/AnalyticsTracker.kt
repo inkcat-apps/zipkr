@@ -6,8 +6,22 @@ interface AnalyticsTracker {
         sidoSelected: Boolean,
     )
 
-    fun trackCopyPostalCode()
+    fun trackSearchResult(outcome: SearchOutcome)
+
+    fun trackCopy(kind: CopyKind)
+
+    fun trackDetailOpen()
+
+    fun trackMapSelected(provider: MapProvider)
+
+    fun trackFavoriteChanged(added: Boolean)
 }
+
+enum class SearchOutcome { Success, Empty, Error }
+
+enum class CopyKind { Zip, Road, Jibun, English }
+
+enum class MapProvider { Kakao, Naver }
 
 enum class SearchQueryType(
     val analyticsValue: String,

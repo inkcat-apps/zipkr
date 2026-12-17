@@ -45,7 +45,5 @@ data class KakaoKeywordResponse(
 
 @Serializable
 data class KakaoPlace(
-    @SerialName("place_name") val placeName: String = "",
     @SerialName("road_address_name") val roadAddressName: String = "",
-    @SerialName("address_name") val addressName: String = "",
 )

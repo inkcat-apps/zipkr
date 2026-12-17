@@ -1,11 +1,10 @@
 # zipkr — 한국 우편번호 찾기
 
-> 도로명·지번·건물명·POI·우편번호 어떤 단편이든 5자 안에 정확한 한국 주소를 찾는다.
-> 외국인 사용자를 위해 한·영 UI + 영문 keyword 검색을 1차 시민으로 박았다.
+> 도로명, 지번, 건물명으로 우편번호를 찾거나 우편번호로 주소를 조회하는 Android 앱입니다. 한국어와 영어를 지원합니다.
 
 [![개인정보 처리방침](https://img.shields.io/badge/Privacy-Policy-blue)](https://jewan100.github.io/privacy/zipkr/)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)](#)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/Compose-Material3-4285F4?logo=jetpackcompose&logoColor=white)](#)
 
 ---
@@ -14,13 +13,14 @@
 
 | 기능 | 설명 | 관련 ADR |
 |---|---|---|
-| **한글 keyword 검색** | 도로명·지번·건물명을 행안부 API로 즉시 매칭 | — |
-| **우편번호 5자리 역검색** | 5자리 숫자 입력 시 행안부 native 매칭으로 주소 역조회 | [ADR-0003](docs/decisions/0003-postal-reverse-search-native.md) |
-| **검색 히스토리·즐겨찾기** | DataStore 영구 저장. 최근 5건 LRU + 무제한 즐겨찾기, 빈 화면 칩으로 즉시 재진입 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
-| **한·영 i18n + 앱별 언어 설정** | Android 13+ Per-app language 표준 패턴. 디바이스 언어 자동 분기 + OS 설정에서 zipkr만 한·영 토글 | [ADR-0005](docs/decisions/0005-i18n-per-app-language.md) |
-| **영문 POI keyword 검색** | "Gangnam Finance Center" 같은 영문 입력을 Kakao keyword API → 한글 도로명 → 행안부 chain으로 매핑 | [ADR-0002](docs/decisions/0002-kakao-local-api-en-search.md) |
-| **상세 시트** | 도로명·지번·영문주소·우편번호·KakaoMap 미니맵 + 외부 지도 앱 연동 | — |
-| **검색어 하이라이트** | 인접 토큰 merge + 공백 정규화 fallback으로 "안현로서7길45" ↔ "안현로서7길 45" 시각적 동치 | — |
+| 한국어 주소 검색 | 도로명, 지번, 건물명을 행정안전부 도로명주소 API로 조회 | — |
+| 우편번호 검색 | 다섯 자리 우편번호로 전국에서 주소를 조회하고 도로명과 건물 번호를 크게 표시 | [ADR-0003](docs/decisions/0003-postal-reverse-search-native.md) |
+| 최근 본 주소 | 최근 5건을 기기에 저장하고 한 건씩 삭제 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
+| 즐겨찾기 | 자주 쓰는 주소를 기기에 저장하고 목록 오른쪽 복사 버튼으로 우편번호 복사 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
+| 앱 언어 | 기기 언어에 맞춰 한국어 또는 영어로 표시. Android 13부터 앱별 언어 설정 지원 | [ADR-0005](docs/decisions/0005-i18n-per-app-language.md) |
+| 영문 검색 | 카카오에서 영문 건물명이나 역 이름을 찾은 뒤 행정안전부 API로 주소 조회 | [ADR-0002](docs/decisions/0002-kakao-local-api-en-search.md) |
+| 주소 상세 | 검색 결과와 저장 목록의 카드를 눌러 상세 지도 열기. 주소와 우편번호는 검색 결과와 상세의 하단 버튼으로 개별 복사 | — |
+| 검색어 강조 | 띄어쓰기가 다른 경우에도 주소에서 검색어를 찾아 표시 | — |
 
 ---
 
@@ -29,11 +29,10 @@
 | 영역 | 선택 |
 |---|---|
 | 언어/UI | Kotlin · Jetpack Compose (Material 3) |
-| minSdk / target | 24 (Android 7.0) / 36 |
+| minSdk / target | 24 (Android 7.0) / 37 (Android 17) |
 | DI | Hilt |
 | 네트워크 | Retrofit + OkHttp + kotlinx-serialization |
 | 영속 저장 | Jetpack DataStore Preferences |
-| 이미지 | Coil |
 | 분석/안정성 | Firebase Crashlytics + Analytics, Timber |
 | 광고 | Google Play Services Ads (AdMob 배너) |
 | 외부 API | 행안부 도로명주소 검색 API · Kakao Local API · KakaoMap WebView |
@@ -70,6 +69,8 @@
 
 ## 빌드
 
+Android SDK 37.1과 JDK 21에서 검증했다.
+
 ### 사전 준비
 
 루트의 `local.properties`에 아래 키들을 채운다. 파일은 `.gitignore`에 등록돼있어 커밋되지 않는다.
@@ -92,7 +93,7 @@ admob.banner.unit.id=ca-app-pub-.../...
 | `kakao.js.api.key` | Kakao Developers | 상세 시트 KakaoMap WebView |
 | `admob.app.id` / `admob.banner.unit.id` | [AdMob](https://admob.google.com/) | release 배너 광고 |
 
-AdMob에서 Google Play의 `com.inkcat.zipkr`에 연결된 **우편번호** 앱과 **ZIPKR 검색 하단 배너**를 선택한다. 이전 `우편번호(zipkr)` 항목은 기존 설치본에서 사용한다. 출시 빌드는 검색·지도 키 3개가 모두 있어야 하며, 앱 ID와 배너 ID가 승인된 조합과 일치해야 한다. 광고 단위를 교체할 때는 AdMob에서 소속 앱을 확인한 뒤 두 ID를 줄바꿈 하나로 연결한 값(마지막 줄바꿈 제외)의 SHA-256을 `app/build.gradle.kts`에 갱신한다. 촬영용 `-Pzipkr.showAds=false`는 debug에만 적용된다.
+AdMob에서 Google Play의 `com.inkcat.zipkr`에 연결된 **우편번호** 앱과 **ZIPKR 검색 하단 배너**를 선택한다. 이전 `우편번호(zipkr)` 항목은 기존 설치본에서 사용한다. 출시 빌드는 검색·지도 키 3개가 모두 있어야 하며, 앱 ID와 배너 ID가 승인된 조합과 일치해야 한다. 광고 단위를 교체할 때는 AdMob에서 소속 앱을 확인한 뒤 두 ID를 줄바꿈 하나로 연결한 값(마지막 줄바꿈 제외)의 SHA-256을 `app/build.gradle.kts`에 갱신한다. 디버그 빌드에서 `-Pzipkr.showAds=false`는 광고만 끈다. 스토어 촬영에는 `-Pzipkr.storeScreenshots=true`를 사용해 광고와 시스템 표시줄을 숨기고 자동으로 키보드가 열리지 않게 한다.
 
 ### 출시 패키지
 

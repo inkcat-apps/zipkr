@@ -2,6 +2,9 @@ package com.jewan.zipkr.ui.detail
 
 import com.google.common.truth.Truth.assertThat
 import com.jewan.zipkr.analytics.AnalyticsTracker
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.analytics.MapProvider
+import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AppError
 import com.jewan.zipkr.data.Coordinate
 import com.jewan.zipkr.data.CoordinateRepository
@@ -23,9 +26,11 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModelTest {
+    private val address = Address("00000", "가상로 1", "", "", "", "", "", "")
     private val repo: CoordinateRepository = mockk()
     private val historyRepo: SearchHistoryRepository =
         mockk(relaxed = true) {
@@ -93,10 +98,37 @@ class DetailViewModelTest {
         }
 
     @Test
+    fun `최근 주소와 즐겨찾기 저장에 실패하면 안내하고 변경을 기록하지 않는다`() =
+        runTest {
+            coEvery { historyRepo.addRecent(address) } throws IOException()
+            coEvery { historyRepo.toggleFavorite(address) } throws IOException()
+            var failures = 0
+
+            viewModel.rememberRecent(address) { failures++ }
+            viewModel.toggleFavorite(address) { failures++ }
+
+            assertThat(failures).isEqualTo(2)
+            verify(exactly = 0) { analyticsTracker.trackFavoriteChanged(any()) }
+        }
+
+    @Test
+    fun `저장에 성공한 즐겨찾기 추가와 해제만 한 번씩 기록한다`() =
+        runTest {
+            coEvery { historyRepo.toggleFavorite(address) } returnsMany listOf(true, false)
+
+            repeat(2) { viewModel.toggleFavorite(address) { error("저장 실패") } }
+
+            verify(exactly = 1) { analyticsTracker.trackFavoriteChanged(true) }
+            verify(exactly = 1) { analyticsTracker.trackFavoriteChanged(false) }
+        }
+
+    @Test
     fun `우편번호 복사 추적 이벤트를 전달한다`() =
         runTest {
-            viewModel.trackCopyPostalCode()
+            viewModel.trackMapSelected(MapProvider.Naver)
+            viewModel.trackCopy(CopyKind.Zip)
 
-            verify(exactly = 1) { analyticsTracker.trackCopyPostalCode() }
+            verify(exactly = 1) { analyticsTracker.trackMapSelected(MapProvider.Naver) }
+            verify(exactly = 1) { analyticsTracker.trackCopy(CopyKind.Zip) }
         }
 }
