@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.jewan.zipkr.ui.components.CopyFeedbackHost
 import com.jewan.zipkr.ui.search.SearchScreen
 import com.jewan.zipkr.ui.theme.ZipkrTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             ZipkrTheme {
-                SearchScreen()
+                CopyFeedbackHost { SearchScreen() }
             }
         }
     }

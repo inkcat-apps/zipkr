@@ -6,10 +6,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jewan.zipkr.data.SearchHistoryRepository.Companion.RECENT_LIMIT
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,13 +28,17 @@ class DataStoreSearchHistoryRepository
         override fun observeFavorites(): Flow<List<Address>> = observeList(KEY_FAVORITES)
 
         private fun observeList(key: Preferences.Key<String>): Flow<List<Address>> =
-            dataStore.data.map { prefs ->
-                prefs
-                    .readRows(key)
-                    .orEmpty()
-                    .mapNotNull { it.addressOrNull() }
-                    .distinctBy { it.stableKey }
-            }
+            dataStore.data
+                .map { prefs ->
+                    prefs
+                        .readRows(key)
+                        .orEmpty()
+                        .mapNotNull { it.addressOrNull() }
+                        .distinctBy { it.stableKey }
+                }.catch { error ->
+                    if (error !is IOException) throw error
+                    emit(emptyList())
+                }
 
         override suspend fun addRecent(address: Address) {
             editList(KEY_RECENT) { current ->
@@ -40,11 +46,14 @@ class DataStoreSearchHistoryRepository
             }
         }
 
-        override suspend fun toggleFavorite(address: Address) {
+        override suspend fun toggleFavorite(address: Address): Boolean {
+            var added = false
             editList(KEY_FAVORITES) { current ->
                 val remaining = current.filterNot { it.stableKey == address.stableKey }
-                if (remaining.size == current.size) current + address else remaining
+                added = remaining.size == current.size
+                if (added) current + address else remaining
             }
+            return added
         }
 
         override suspend fun removeRecent(address: Address) = removeFromList(KEY_RECENT, address)
@@ -63,7 +72,7 @@ class DataStoreSearchHistoryRepository
             update: (List<Address>) -> List<Address>,
         ) {
             dataStore.edit { prefs ->
-                val rows = prefs.readRows(key) ?: return@edit
+                val rows = prefs.readRows(key) ?: throw IOException("Invalid address list")
                 // Keep unknown fields and unreadable records when editing other addresses.
                 val originals = linkedMapOf<Address, JsonElement>()
                 val unreadable = mutableListOf<JsonElement>()
@@ -81,9 +90,9 @@ class DataStoreSearchHistoryRepository
 
         // An absent key is an empty list. A broken array must never be replaced with one.
         private fun Preferences.readRows(key: Preferences.Key<String>): List<JsonElement>? {
-            val raw = this[key] ?: return emptyList()
+            val raw = asMap()[key] ?: return emptyList()
             return try {
-                json.parseToJsonElement(raw) as? JsonArray
+                if (raw is String) json.parseToJsonElement(raw) as? JsonArray else null
             } catch (_: IllegalArgumentException) {
                 null
             }

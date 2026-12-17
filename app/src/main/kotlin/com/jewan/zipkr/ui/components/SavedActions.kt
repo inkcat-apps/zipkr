@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import com.jewan.zipkr.R
+import com.jewan.zipkr.analytics.CopyKind
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.ui.search.SearchViewModel
 import kotlinx.coroutines.launch
@@ -26,7 +27,7 @@ internal fun rememberSavedActions(
 
     return remember(scope, host, viewModel, failed) {
         SavedActions(
-            onCopyPostalCode = viewModel::trackCopyPostalCode,
+            onCopyPostalCode = { viewModel.trackCopy(CopyKind.Zip) },
             onRemoveRecent = { address ->
                 scope.launch {
                     try {

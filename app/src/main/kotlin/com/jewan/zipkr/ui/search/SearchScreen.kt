@@ -2,28 +2,27 @@ package com.jewan.zipkr.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -38,18 +37,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jewan.zipkr.R
 import com.jewan.zipkr.ads.AdBanner
+import com.jewan.zipkr.analytics.CopyKind
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.ApiErrorKind
 import com.jewan.zipkr.data.AppError
@@ -62,9 +66,10 @@ import com.jewan.zipkr.ui.components.SidoAnchor
 import com.jewan.zipkr.ui.components.SidoSelectorSheet
 import com.jewan.zipkr.ui.components.rememberSavedActions
 import com.jewan.zipkr.ui.detail.DetailSheet
+import com.jewan.zipkr.ui.theme.SearchFieldShape
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
 
-private val SEARCH_BAR_RADIUS = 14.dp
+private val MAX_SEARCH_WIDTH = 640.dp
 
 /**
  * 검색 메인 화면이다.
@@ -91,6 +96,7 @@ fun SearchScreen(viewModel: SearchViewModel = hiltViewModel()) {
         rememberSearchCallbacks(
             onCardClick = {
                 focusManager.clearFocus()
+                viewModel.trackDetailOpen()
                 detailSheetAddress = it
             },
             viewModel = viewModel,
@@ -106,6 +112,7 @@ fun SearchScreen(viewModel: SearchViewModel = hiltViewModel()) {
         )
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(host, modifier = Modifier.imePadding()) },
     ) { padding ->
         SearchScreenContent(
@@ -169,16 +176,16 @@ private fun SearchScreenContent(
             Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
+                .wrapContentWidth()
+                .widthIn(max = MAX_SEARCH_WIDTH)
+                .fillMaxWidth()
                 .padding(horizontal = ZipkrSpacing.md, vertical = ZipkrSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(ZipkrSpacing.sm),
     ) {
-        SearchHeader(state, callbacks.onOpenSheet)
-        SearchBar(
-            query = state.query,
-            onQueryChange = callbacks.onQueryChange,
-            onSearch = callbacks.onSubmit,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+        }
+        SearchInputRow(state, callbacks.onOpenSheet, callbacks.onQueryChange, callbacks.onSubmit)
         // SearchBody가 fillMaxSize인 EmptyState 등을 가질 수 있어 weight(1f)로 영역 보장한다.
         // 그래야 마지막 자식 AdBanner가 바닥에 고정되어 그려진다.
         Box(modifier = Modifier.weight(1f)) {
@@ -208,7 +215,7 @@ private fun rememberSearchCallbacks(
                 viewModel.searchNow()
                 onSubmitExtra()
             },
-            onCopyPostalCode = viewModel::trackCopyPostalCode,
+            onCopied = viewModel::trackCopy,
             onCardClick = onCardClick,
             onRetry = viewModel::searchNow,
             onLoadMore = viewModel::loadMore,
@@ -261,35 +268,27 @@ private fun apiBadResponseMessageRes(error: AppError.ApiBadResponse): Int =
     }
 
 @Composable
-private fun SearchHeader(
+internal fun SearchInputRow(
     state: SearchUiState,
-    onOpen: () -> Unit,
+    onOpenSheet: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ZipkrSpacing.sm),
-    ) {
-        Icon(
-            Icons.Rounded.Mail,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(28.dp),
-        )
-        Text(
-            stringResource(R.string.app_name),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        if (state.query.isPostalCode()) {
-            Text(
-                stringResource(R.string.postal_nationwide),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            SidoAnchor(selected = state.selectedSido, onOpen = onOpen)
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            SidoAnchor(state.selectedSido, state.query.isPostalCode(), onOpenSheet)
+            SearchBar(state.query, onQueryChange, onSearch)
+        },
+    ) { (region, field), constraints ->
+        // The placeholder uses BoxWithConstraints, so only the region can be queried for intrinsic size.
+        val regionWidth = region.maxIntrinsicWidth(constraints.maxHeight).coerceAtMost(constraints.maxWidth)
+        val fieldStart = regionWidth + ZipkrSpacing.sm.roundToPx()
+        val input = field.measure(constraints.offset(horizontal = -fieldStart))
+        val button = region.measure(Constraints.fixed(regionWidth, input.height))
+        layout(constraints.maxWidth, input.height) {
+            button.placeRelative(0, 0)
+            input.placeRelative(fieldStart, 0)
         }
     }
 }
@@ -299,44 +298,47 @@ private fun SearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val focus = rememberSearchFocusRequester()
     val keyboard = LocalSoftwareKeyboardController.current
+    val clearButton: @Composable () -> Unit = {
+        IconButton(
+            onClick = {
+                onQueryChange("")
+                focus.requestFocus()
+                keyboard?.show()
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = stringResource(R.string.clear_query_action),
+            )
+        }
+    }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         placeholder = {
-            Text(stringResource(R.string.search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        singleLine = true,
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            ),
-        shape = RoundedCornerShape(SEARCH_BAR_RADIUS),
-        modifier = modifier.focusRequester(focus),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = {
-                        onQueryChange("")
-                        focus.requestFocus()
-                        keyboard?.show()
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.clear_query_action),
-                    )
-                }
+            BoxWithConstraints {
+                val style = MaterialTheme.typography.bodyLarge
+                val measurer = rememberTextMeasurer()
+                val full = stringResource(R.string.search_placeholder)
+                val fits = measurer.measure(full, style).size.width <= constraints.maxWidth
+                Text(
+                    if (fits) full else stringResource(R.string.search_short_hint),
+                    style = style,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         },
+        singleLine = true,
+        shape = SearchFieldShape,
+        modifier = Modifier.focusRequester(focus),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        trailingIcon = clearButton.takeIf { query.isNotEmpty() },
     )
 }
 
@@ -347,7 +349,7 @@ private fun SearchBar(
 private data class SearchCallbacks(
     val onQueryChange: (String) -> Unit,
     val onSubmit: () -> Unit,
-    val onCopyPostalCode: () -> Unit,
+    val onCopied: (CopyKind) -> Unit,
     val onCardClick: (Address) -> Unit,
     val onRetry: () -> Unit,
     val onLoadMore: () -> Unit,
@@ -401,7 +403,7 @@ private fun SearchBody(
             SearchResultsList(
                 phase = phase,
                 query = query,
-                onCopyPostalCode = callbacks.onCopyPostalCode,
+                onCopied = callbacks.onCopied,
                 onCardClick = callbacks.onCardClick,
                 onLoadMore = callbacks.onLoadMore,
             )

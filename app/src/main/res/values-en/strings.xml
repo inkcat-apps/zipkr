@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">ZipKR</string>
     <string name="search_placeholder">Address or postal code</string>
+    <string name="search_short_hint">Address or ZIP</string>
     <string name="empty_title">Find an address in Korea</string>
     <string name="empty_description">Search by building, station or 5-digit postal code.</string>
     <string name="empty_results_title">No matching addresses</string>

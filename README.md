@@ -16,10 +16,10 @@
 | 한국어 주소 검색 | 도로명, 지번, 건물명을 행정안전부 도로명주소 API로 조회 | — |
 | 우편번호 검색 | 다섯 자리 우편번호로 전국에서 주소를 조회하고 도로명과 건물 번호를 크게 표시 | [ADR-0003](docs/decisions/0003-postal-reverse-search-native.md) |
 | 최근 본 주소 | 최근 5건을 기기에 저장하고 한 건씩 삭제 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
-| 즐겨찾기 | 자주 쓰는 주소를 기기에 저장하고 목록에서 우편번호를 바로 복사 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
+| 즐겨찾기 | 자주 쓰는 주소를 기기에 저장하고 목록 오른쪽 복사 버튼으로 우편번호 복사 | [ADR-0004](docs/decisions/0004-search-history-favorites-datastore.md) |
 | 앱 언어 | 기기 언어에 맞춰 한국어 또는 영어로 표시. Android 13부터 앱별 언어 설정 지원 | [ADR-0005](docs/decisions/0005-i18n-per-app-language.md) |
 | 영문 검색 | 카카오에서 영문 건물명이나 역 이름을 찾은 뒤 행정안전부 API로 주소 조회 | [ADR-0002](docs/decisions/0002-kakao-local-api-en-search.md) |
-| 주소 상세 | 우편번호와 도로명주소 복사, 해외 배송용 영문주소 복사, 카카오 지도와 외부 지도 앱 연결 | — |
+| 주소 상세 | 검색 결과와 저장 목록의 카드를 눌러 상세 지도 열기. 주소와 우편번호는 검색 결과와 상세의 하단 버튼으로 개별 복사 | — |
 | 검색어 강조 | 띄어쓰기가 다른 경우에도 주소에서 검색어를 찾아 표시 | — |
 
 ---

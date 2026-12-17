@@ -1,17 +1,23 @@
 package com.jewan.zipkr.data
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.common.truth.Truth.assertThat
 import com.jewan.zipkr.data.SearchHistoryRepository.Companion.RECENT_LIMIT
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 class DataStoreSearchHistoryRepositoryTest {
     private val favorites = stringPreferencesKey("favorite_addresses_json")
@@ -37,10 +43,10 @@ class DataStoreSearchHistoryRepositoryTest {
             store.edit { it[favorites] = "[$extended,$incomplete]" }
 
             assertThat(repository.observeFavorites().first()).containsExactly(first)
-            repository.toggleFavorite(second)
+            assertThat(repository.toggleFavorite(second)).isTrue()
             assertThat(repository.observeFavorites().first()).containsExactly(first, second).inOrder()
             assertThat(store.data.first()[favorites]).contains("future")
-            repository.toggleFavorite(second.copy(jibunAddress = "가상동"))
+            assertThat(repository.toggleFavorite(second.copy(jibunAddress = "가상동"))).isFalse()
             assertThat(repository.observeFavorites().first()).containsExactly(first)
             repository.removeFavorite(first)
             assertThat(store.data.first()[favorites]).isEqualTo("[$incomplete]")
@@ -96,10 +102,25 @@ class DataStoreSearchHistoryRepositoryTest {
                 }
             assertThat(repository.observeFavorites().first()).isEmpty()
             assertThat(repository.observeRecent().first()).isEmpty()
-            repository.toggleFavorite(second)
-            repository.addRecent(second)
-            repository.removeFavorite(first)
-            repository.removeRecent(first)
+            assertWriteFailure { repository.toggleFavorite(second) }
+            assertWriteFailure { repository.addRecent(second) }
+            assertWriteFailure { repository.removeFavorite(first) }
+            assertWriteFailure { repository.removeRecent(first) }
             assertThat(store.data.first()).isEqualTo(original)
+        }
+
+    private suspend fun assertWriteFailure(write: suspend () -> Unit) {
+        assertThat(runCatching { write() }.exceptionOrNull()).isInstanceOf(IOException::class.java)
+    }
+
+    @Test
+    fun `저장소를 읽지 못하면 원본을 건드리지 않고 빈 목록을 보여준다`() =
+        runTest {
+            val store = mockk<DataStore<Preferences>>()
+            every { store.data } returns flow { throw IOException() }
+            val repository = DataStoreSearchHistoryRepository(store)
+
+            assertThat(repository.observeFavorites().first()).isEmpty()
+            assertThat(repository.observeRecent().first()).isEmpty()
         }
 }

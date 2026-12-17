@@ -41,7 +41,9 @@ fun ErrorView(
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
         )
-        if (onRetry != null) Button(onClick = onRetry) { Text(retryLabel) }
+        if (onRetry != null) {
+            Button(onClick = onRetry) { Text(retryLabel) }
+        }
     }
 }
 

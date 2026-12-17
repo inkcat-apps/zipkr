@@ -5,11 +5,10 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.jewan.zipkr.data.Coordinate
 import com.jewan.zipkr.util.MAP_ERROR_TITLE
@@ -18,7 +17,6 @@ import com.jewan.zipkr.util.buildKakaoMapHtml
 private const val MAP_BASE_URL = "https://localhost"
 private const val MAP_MIME_TYPE = "text/html"
 private const val MAP_ENCODING = "UTF-8"
-private val MAP_CORNER_RADIUS = 16.dp
 
 /**
  * WebView로 카카오맵 web SDK를 임베드한다.
@@ -41,7 +39,7 @@ internal fun KakaoMapWebView(
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
-        modifier = modifier.clip(RoundedCornerShape(MAP_CORNER_RADIUS)),
+        modifier = modifier.clip(MaterialTheme.shapes.medium),
         factory = { context ->
             WebView(context).apply {
                 layoutParams =

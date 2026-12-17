@@ -1,5 +1,5 @@
 <resources>
-    <string name="saved_remove_recent">Remove from recent addresses</string>
+    <string name="saved_remove_recent">Remove %1$s from recent addresses</string>
     <string name="saved_change_failed">Could not save changes</string>
     <string name="saved_copy_postal">Copy postal code %1$s</string>
 </resources>

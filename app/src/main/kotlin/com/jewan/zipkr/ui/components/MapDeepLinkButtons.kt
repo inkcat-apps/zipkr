@@ -4,20 +4,34 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.jewan.zipkr.R
+import com.jewan.zipkr.analytics.MapProvider
 import com.jewan.zipkr.data.Coordinate
+import com.jewan.zipkr.ui.theme.ZipkrColors
 import com.jewan.zipkr.ui.theme.ZipkrSpacing
 import com.jewan.zipkr.util.kakaoMapDeepLink
 import com.jewan.zipkr.util.kakaoMapWebFallback
@@ -30,7 +44,6 @@ private val KAKAO_TEXT = Color(0xFF191919)
 
 // 네이버 공식 브랜드 컬러 — 네이버 그린.
 private val NAVER_GREEN = Color(0xFF03C75A)
-private val NAVER_TEXT = Color.White
 
 /**
  * 외부 지도 앱 진입 2 버튼이다.
@@ -42,6 +55,7 @@ private val NAVER_TEXT = Color.White
 fun MapDeepLinkButtons(
     coord: Coordinate?,
     address: String,
+    onMapSelected: (MapProvider) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -51,9 +65,11 @@ fun MapDeepLinkButtons(
     ) {
         BrandButton(
             label = stringResource(R.string.map_open_kakao),
+            icon = R.drawable.map_kakao,
             container = KAKAO_YELLOW,
             content = KAKAO_TEXT,
             onClick = {
+                onMapSelected(MapProvider.Kakao)
                 openOrFallback(
                     context = context,
                     deepLink = kakaoMapDeepLink(coord, address),
@@ -64,9 +80,11 @@ fun MapDeepLinkButtons(
         )
         BrandButton(
             label = stringResource(R.string.map_open_naver),
+            icon = R.drawable.map_naver,
             container = NAVER_GREEN,
-            content = NAVER_TEXT,
+            content = ZipkrColors.OnBrandDark,
             onClick = {
+                onMapSelected(MapProvider.Naver)
                 openOrFallback(
                     context = context,
                     deepLink = naverMapDeepLink(coord, address, context.packageName),
@@ -81,6 +99,7 @@ fun MapDeepLinkButtons(
 @Composable
 private fun BrandButton(
     label: String,
+    @DrawableRes icon: Int,
     container: Color,
     content: Color,
     onClick: () -> Unit,
@@ -89,13 +108,24 @@ private fun BrandButton(
     Button(
         onClick = onClick,
         modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = container,
                 contentColor = content,
             ),
     ) {
-        Text(label)
+        Image(
+            painter = painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 15.sp),
+        )
     }
 }
 

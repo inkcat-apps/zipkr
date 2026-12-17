@@ -3,6 +3,8 @@ package com.jewan.zipkr.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jewan.zipkr.analytics.AnalyticsTracker
+import com.jewan.zipkr.analytics.CopyKind
+import com.jewan.zipkr.analytics.SearchOutcome
 import com.jewan.zipkr.analytics.SearchQueryType
 import com.jewan.zipkr.data.Address
 import com.jewan.zipkr.data.AddressPage
@@ -57,6 +59,7 @@ class SearchViewModel
 
         // 자동 검색 대기, 첫 페이지, 다음 페이지는 동시에 진행하지 않는다.
         private var searchJob: Job? = null
+        private var debouncing = false
 
         fun onQueryChange(query: String) {
             if (query == _uiState.value.query) return
@@ -74,6 +77,7 @@ class SearchViewModel
         ) {
             if (state.query.trim().length < MIN_QUERY_LEN) {
                 searchJob?.cancel()
+                debouncing = false
                 _uiState.value = state.copy(phase = SearchUiState.Phase.Idle)
             } else {
                 runSearch(state, delayMs)
@@ -81,13 +85,21 @@ class SearchViewModel
         }
 
         fun searchNow() {
-            runSearch(_uiState.value, delayMs = 0)
+            val state = _uiState.value
+            // Submitting can skip the debounce or retry a failure, but must not replay a completed search.
+            if (debouncing || state.phase == SearchUiState.Phase.Idle || state.phase is SearchUiState.Phase.Error) {
+                runSearch(state, delayMs = 0)
+            }
         }
 
         suspend fun removeRecent(address: Address) = historyRepository.removeRecent(address)
 
-        fun trackCopyPostalCode() {
-            analyticsTracker.trackCopyPostalCode()
+        fun trackCopy(kind: CopyKind) {
+            analyticsTracker.trackCopy(kind)
+        }
+
+        fun trackDetailOpen() {
+            analyticsTracker.trackDetailOpen()
         }
 
         /**
@@ -152,10 +164,12 @@ class SearchViewModel
                 return
             }
             // 대기 중에도 이전 결과로 다음 페이지를 요청할 수 없도록 즉시 상태를 바꾼다.
+            debouncing = delayMs > 0
             _uiState.value = state.copy(phase = SearchUiState.Phase.Loading)
             searchJob =
                 viewModelScope.launch {
                     delay(delayMs)
+                    debouncing = false
                     analyticsTracker.trackSearchAddress(
                         queryType = query.searchQueryType(),
                         sidoSelected = state.selectedSido != null,
@@ -164,7 +178,16 @@ class SearchViewModel
                     val result = repository.search(effective, page = 1, pageSize = PAGE_SIZE)
                     ensureActive()
                     val englishSido = state.selectedSido?.takeIf { query.usesKakaoSearch() }
-                    _uiState.value = state.copy(phase = mapFirstPage(result, englishSido))
+                    val phase = mapFirstPage(result, englishSido)
+                    _uiState.value = state.copy(phase = phase)
+                    analyticsTracker.trackSearchResult(
+                        when (phase) {
+                            is SearchUiState.Phase.Success -> SearchOutcome.Success
+                            SearchUiState.Phase.Empty -> SearchOutcome.Empty
+                            is SearchUiState.Phase.Error -> SearchOutcome.Error
+                            else -> return@launch
+                        },
+                    )
                 }
         }
 

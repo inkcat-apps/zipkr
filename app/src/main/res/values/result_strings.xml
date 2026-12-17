@@ -1,4 +1,5 @@
 <resources>
-    <string name="result_map_action">지도 보기</string>
+    <string name="result_map_action">주소 상세 열기</string>
     <string name="result_copy_action">%1$s 복사</string>
+    <string name="result_copied">복사됨</string>
 </resources>
