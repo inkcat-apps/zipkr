@@ -48,3 +48,6 @@
 
 # Timber — annotation 누락 경고를 막는다.
 -dontwarn org.jetbrains.annotations.**
+
+# Room instantiates the WorkManager database via reflection.
+-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }
